@@ -95,7 +95,7 @@
       "title": "Implement Trusted Governance & Drive-By Enforcer Template (docket-label.yml)",
       "phase": "Phase 2: GitHub Actions Governance Pipeline",
       "epic": "Epic 2 / Story 2.2",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-007", "T-008"],
       "spec_sections": ["§3 (Invariants 1-7)", "§7.3", "§8"],
       "files": ["templates/docket-label.yml"],

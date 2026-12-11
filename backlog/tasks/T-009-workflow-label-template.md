@@ -1,6 +1,6 @@
 # T-009: Implement Trusted Governance & Drive-By Enforcer Template (`docket-label.yml`)
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 2: GitHub Actions Governance Pipeline (Epic 2 / Story 2.2)
 - **Depends On:** `T-007`, `T-008`
 - **Unblocks:** `T-010`

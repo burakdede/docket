@@ -1,0 +1,188 @@
+name: docket-label
+
+on:
+  workflow_run:
+    workflows: ["docket-verify"]
+    types: [completed]
+
+jobs:
+  enforce-and-label:
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: docket-test-receipt
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const BOT_ID = 41898282;
+            const MARKER = '<!-- docket:state ';
+
+            const receipt = JSON.parse(fs.readFileSync('test-receipt.json', 'utf8'));
+            if (!receipt.tests_passed) return;
+
+            const prs = context.payload.workflow_run.pull_requests || [];
+            const prNumber = prs[0]?.number || receipt.pr_number;
+            if (!prNumber) return;
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            const workflowHeadSha = context.payload.workflow_run.head_sha;
+            if (pr.head.sha !== receipt.head_sha || pr.head.sha !== workflowHeadSha) {
+              core.warning(`SHA mismatch: pr=${pr.head.sha}, receipt=${receipt.head_sha}, workflow=${workflowHeadSha}`);
+              return;
+            }
+
+            const { data: gatesObj } = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path: '.specify/gates.yml',
+              ref: pr.base.ref,
+            });
+            const gatesRaw = Buffer.from(gatesObj.content, 'base64').toString('utf8');
+
+            const maxFiles = parseInt((gatesRaw.match(/max_files_changed:\s*(\d+)/) || [])[1] || '8', 10);
+            const maxLines = parseInt((gatesRaw.match(/max_lines_added:\s*(\d+)/) || [])[1] || '300', 10);
+            const maxBytes = parseInt((gatesRaw.match(/max_bytes_added:\s*(\d+)/) || [])[1] || '32768', 10);
+            const requireTests = !/require_tests_modified:\s*false/.test(gatesRaw);
+            const autoCloseUnleased = /auto_close_unleased_prs:\s*true/.test(gatesRaw);
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+
+            const violations = [];
+            if (files.length === 0) violations.push('Empty pull request diff.');
+            if (files.length > maxFiles) violations.push(`Changed ${files.length} files (limit: ${maxFiles}).`);
+
+            const totalAdded = files.reduce((sum, f) => sum + (f.additions || 0), 0);
+            if (totalAdded > maxLines) violations.push(`Added ${totalAdded} lines (limit: ${maxLines}).`);
+
+            let totalBytes = 0;
+            let touchedTest = false;
+            for (const f of files) {
+              if (f.filename.startsWith('.github/') || f.filename.startsWith('.specify/')) {
+                violations.push(`Protected path modified: ${f.filename}`);
+              }
+              if (f.patch) {
+                for (const line of f.patch.split('\n')) {
+                  if (line.startsWith('+') && !line.startsWith('+++')) {
+                    totalBytes += Buffer.byteLength(line.slice(1), 'utf8');
+                  }
+                }
+              }
+              if (/(\.test\.|\.spec\.|^tests\/|^__tests__\/)/.test(f.filename)) {
+                touchedTest = true;
+              }
+            }
+            if (totalBytes > maxBytes) {
+              violations.push(`Added ${totalBytes} bytes (limit: ${maxBytes}).`);
+            }
+            if (requireTests && !touchedTest) {
+              violations.push('No test files modified.');
+            }
+
+            const body = pr.body || '';
+            if (/(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+[\w.-]+\/[\w.-]+#\d+/i.test(body)) {
+              violations.push('Cross-repository closing keywords are forbidden.');
+            }
+            const issueRefs = [...body.matchAll(/(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)];
+            if (issueRefs.length !== 1) {
+              violations.push(`PR must reference exactly 1 issue via "Closes #<num>" (found ${issueRefs.length}).`);
+            }
+
+            let issueNumber = null;
+            let stickyComment = null;
+            let stickyState = null;
+            let unleasedDriveBy = false;
+
+            if (issueRefs.length === 1) {
+              issueNumber = parseInt(issueRefs[0][1], 10);
+              const { data: issue } = await github.rest.issues.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+              });
+              if (!issue.labels.some(l => l.name === 'agent-ready')) {
+                violations.push(`Issue #${issueNumber} is not labeled 'agent-ready'.`);
+              }
+
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+              });
+              for (const c of comments) {
+                if (c.user && c.user.id === BOT_ID && c.body && c.body.includes(MARKER)) {
+                  try {
+                    stickyState = JSON.parse(c.body.split(MARKER)[1].split(' -->')[0]);
+                    stickyComment = c;
+                  } catch {}
+                }
+              }
+
+              const validLease =
+                stickyState &&
+                stickyState.status === 'leased' &&
+                stickyState.holder === pr.user.login &&
+                Date.parse(stickyState.expires_at) > Date.now();
+
+              if (!validLease) {
+                unleasedDriveBy = true;
+                violations.push(
+                  `@${pr.user.login} does not hold an active lease on #${issueNumber}. Claim it first via \`npx docket grab https://github.com/${context.repo.owner}/${context.repo.repo}/issues/${issueNumber}\`.`
+                );
+              }
+            }
+
+            if (violations.length > 0) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                body: `**docket gate verification failed:**\n${violations.map(v => `- ${v}`).join('\n')}`,
+              });
+              if (unleasedDriveBy && autoCloseUnleased) {
+                await github.rest.pulls.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNumber,
+                  state: 'closed',
+                });
+              }
+              return;
+            }
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              labels: ['ready-to-merge'],
+            });
+
+            if (stickyComment && issueNumber) {
+              const nextState = { ...stickyState, status: 'pr_submitted', pr_number: prNumber };
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: stickyComment.id,
+                body: `${MARKER}${JSON.stringify(nextState)} -->\n**docket:** Verified PR #${prNumber} submitted by @${pr.user.login} (\`ready-to-merge\`).`,
+              });
+            }
