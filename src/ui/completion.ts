@@ -34,7 +34,7 @@ _docket_completions() {
 
   case "\${COMP_WORDS[1]}" in
     init)
-      COMPREPLY=( $(compgen -W "--workflows --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--workflows --yes -y --help" -- "\${cur}") )
       ;;
     verify)
       COMPREPLY=( $(compgen -W "--base --trust-base-config --output --json --help" -- "\${cur}") )
@@ -76,7 +76,7 @@ _docket() {
     args)
       case $line[1] in
         init)
-          _arguments '--workflows[Copy GitHub Actions workflow templates into .github/workflows]'
+          _arguments '--workflows[Copy GitHub Actions workflow templates into .github/workflows]' '(-y --yes)'{-y,--yes}'[Accept detected defaults without prompts]'
           ;;
         verify)
           _arguments '--base[Base git ref]:ref:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
@@ -107,6 +107,7 @@ complete -c docket -n '__fish_use_subcommand' -a 'clean' -d 'Remove all local ca
 complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell completion script'
 
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
+complete -c docket -n '__fish_seen_subcommand_from init' -s y -l yes -d 'Accept detected defaults without prompts'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l base -d 'Base git ref' -r
 complete -c docket -n '__fish_seen_subcommand_from verify' -l trust-base-config -d 'Load gates.yml from base ref'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l output -d 'Write JSON report to path' -r

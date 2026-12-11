@@ -24,7 +24,7 @@ import {
   postReleaseComment,
 } from "./github/lease.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
-import { failLine, formatBytes, okLine, ui, withSpinner } from "./ui/terminal.js";
+import { failLine, formatBytes, formatDiffStat, okLine, ui, withSpinner } from "./ui/terminal.js";
 
 function resolveTemplatesDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -38,16 +38,22 @@ function resolveTemplatesDir(): string {
   return candidates[0] ?? resolve(here, "../templates");
 }
 
+export interface InitOptions {
+  cwd?: string;
+  workflows?: boolean;
+  installCmd?: string;
+  verifyCmds?: string[];
+  durationMinutes?: number;
+}
+
 /**
- * Detects repository ecosystem and scaffolds `.specify/gates.yml`,
- * `.specify/memory/constitution.md`, and optionally `.github/workflows/docket-*.yml`.
+ * Detects repository ecosystem defaults for `.specify/gates.yml`.
  */
-export function initRepository(options: { cwd?: string; workflows?: boolean } = {}): {
+export function detectEcosystem(cwd: string = process.cwd()): {
   installCmd: string;
   verifyCmds: string[];
-  copiedWorkflows: string[];
+  allowedPaths: string[];
 } {
-  const cwd = options.cwd ?? process.cwd();
   let installCmd = "npm ci --ignore-scripts";
   const verifyCmds: string[] = [];
   let allowedPaths = ['"src/**"', '"tests/**"'];
@@ -76,13 +82,32 @@ export function initRepository(options: { cwd?: string; workflows?: boolean } = 
     verifyCmds.push("npm test");
   }
 
+  return { installCmd, verifyCmds, allowedPaths };
+}
+
+/**
+ * Detects repository ecosystem and scaffolds `.specify/gates.yml`,
+ * `.specify/memory/constitution.md`, and optionally `.github/workflows/docket-*.yml`.
+ */
+export function initRepository(options: InitOptions = {}): {
+  installCmd: string;
+  verifyCmds: string[];
+  copiedWorkflows: string[];
+} {
+  const cwd = options.cwd ?? process.cwd();
+  const detected = detectEcosystem(cwd);
+  const installCmd = options.installCmd ?? detected.installCmd;
+  const verifyCmds = options.verifyCmds?.length ? options.verifyCmds : detected.verifyCmds;
+  const allowedPaths = detected.allowedPaths;
+  const durationMinutes = options.durationMinutes ?? 120;
+
   mkdirSync(join(cwd, ".specify/memory"), { recursive: true });
   mkdirSync(join(cwd, ".github/workflows"), { recursive: true });
 
   const gatesYaml = `version: 1
 
 lease:
-  duration_minutes: 120
+  duration_minutes: ${durationMinutes}
   enforce_on_labeled_issues: true
   auto_close_unleased_prs: false
 
@@ -175,8 +200,12 @@ Examples:
       ];
       for (const check of required) {
         try {
-          execFileSync(check.cmd, check.args, { stdio: "ignore" });
-          okLine(check.name);
+          const out = execFileSync(check.cmd, check.args, {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+          }).trim();
+          const firstLine = out.split("\n")[0] ?? "";
+          okLine(check.name, check.cmd === "git" ? firstLine : undefined);
         } catch {
           failLine(check.name, `(${check.cmd} ${check.args.join(" ")})`);
           process.exitCode = 1;
@@ -198,8 +227,57 @@ Examples:
     .command("init")
     .description("Scaffold .specify/gates.yml and .specify/memory/constitution.md in current repo")
     .option("--workflows", "Copy docket GitHub Actions workflow templates into .github/workflows", false)
-    .action((opts: { workflows?: boolean }) => {
-      const result = initRepository({ workflows: Boolean(opts.workflows) });
+    .option("-y, --yes", "Accept detected defaults without interactive prompts", false)
+    .action(async (opts: { workflows?: boolean; yes?: boolean }) => {
+      const detected = detectEcosystem();
+      let installCmd = detected.installCmd;
+      let verifyCmds = detected.verifyCmds;
+      let durationMinutes = 120;
+      let copyWorkflows = Boolean(opts.workflows);
+
+      if (!opts.yes && process.stdin.isTTY && process.stdout.isTTY) {
+        const rl = createInterface({ input, output });
+        try {
+          console.log(ui.bold("docket interactive setup"));
+          const installAns = await rl.question(`Install command [${installCmd}]: `);
+          if (installAns.trim()) installCmd = installAns.trim();
+
+          const verifyDefault = verifyCmds.join(", ");
+          const verifyAns = await rl.question(
+            `Verification commands (comma-separated) [${verifyDefault}]: `
+          );
+          if (verifyAns.trim()) {
+            verifyCmds = verifyAns
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+          }
+
+          const durAns = await rl.question(`Lease duration in minutes [${durationMinutes}]: `);
+          if (durAns.trim()) {
+            const parsed = Number.parseInt(durAns.trim(), 10);
+            if (!Number.isNaN(parsed) && parsed >= 15 && parsed <= 480) {
+              durationMinutes = parsed;
+            }
+          }
+
+          if (!copyWorkflows) {
+            const wfAns = await rl.question(
+              "Install GitHub Actions workflows into .github/workflows/? [Y/n]: "
+            );
+            copyWorkflows = wfAns.trim().toLowerCase() !== "n";
+          }
+        } finally {
+          rl.close();
+        }
+      }
+
+      const result = initRepository({
+        workflows: copyWorkflows,
+        installCmd,
+        verifyCmds,
+        durationMinutes,
+      });
       okLine("Initialized .specify/gates.yml and .specify/memory/constitution.md");
       if (result.copiedWorkflows.length > 0) {
         okLine("Installed .github/workflows/", result.copiedWorkflows.join(", "));
@@ -410,7 +488,7 @@ export async function executeGrab(
     if (report.passed) {
       const diffSummary = deps.getDiffSummaryForReview(worktreePath, baseRef);
       console.log(ui.green("\nAll local gates passed. Diff summary:\n"));
-      console.log(diffSummary);
+      console.log(formatDiffStat(diffSummary));
       console.log(ui.dim(`\nWorktree path: ${worktreePath}`));
 
       if (!opts.yes) {

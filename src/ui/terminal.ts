@@ -29,6 +29,21 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
+ * Colorizes `git diff --stat` insertion (`+`) and deletion (`-`) markers for TTY output.
+ */
+export function formatDiffStat(diffStat: string): string {
+  if (!useColor() || !diffStat) return diffStat;
+  return diffStat
+    .split("\n")
+    .map((line) =>
+      line.replace(/(\++)(-*)$/, (_m, plus: string, minus: string) =>
+        `${plus ? ui.green(plus) : ""}${minus ? ui.red(minus) : ""}`
+      )
+    )
+    .join("\n");
+}
+
+/**
  * Runs an async task with a lightweight Braille spinner when attached to an interactive TTY,
  * or logs a single clean status line in non-TTY / CI environments.
  */
