@@ -84,7 +84,7 @@
       "title": "Implement Fork-Safe Verification Workflow Template (docket-verify.yml)",
       "phase": "Phase 2: GitHub Actions Governance Pipeline",
       "epic": "Epic 2 / Story 2.2",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-006"],
       "spec_sections": ["§3 (Invariants 2, 4, 8)", "§7.2", "§8"],
       "files": ["templates/docket-verify.yml"],

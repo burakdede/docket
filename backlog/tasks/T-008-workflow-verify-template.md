@@ -1,6 +1,6 @@
 # T-008: Implement Fork-Safe Verification Workflow Template (`docket-verify.yml`)
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 2: GitHub Actions Governance Pipeline (Epic 2 / Story 2.2)
 - **Depends On:** `T-006`
 - **Unblocks:** `T-009`, `T-010`
