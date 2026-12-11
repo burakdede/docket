@@ -1,6 +1,6 @@
 # T-004: Implement Hardened Git Diff Inspector & Policy Evaluator
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 1: Deterministic Gate Engine (Epic 1 / Story 1.2)
 - **Depends On:** `T-003`
 - **Unblocks:** `T-005`

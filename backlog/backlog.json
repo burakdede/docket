@@ -40,7 +40,7 @@
       "title": "Implement Hardened Git Diff Inspector & Policy Evaluator",
       "phase": "Phase 1: Deterministic Gate Engine",
       "epic": "Epic 1 / Story 1.2",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-003"],
       "spec_sections": ["§3 (Invariant 7)", "§6.2", "§8"],
       "files": ["src/gate/diff.ts", "tests/gate/diff.test.ts"],
