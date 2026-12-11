@@ -29,7 +29,7 @@
       "title": "Implement Gate Config Zod Schema & Base-Ref Loader",
       "phase": "Phase 1: Deterministic Gate Engine",
       "epic": "Epic 1 / Story 1.1",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-002"],
       "spec_sections": ["§4.1", "§6.1", "§8"],
       "files": ["src/gate/schema.ts", "tests/gate/schema.test.ts"],

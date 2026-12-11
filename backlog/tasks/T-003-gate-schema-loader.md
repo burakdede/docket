@@ -1,6 +1,6 @@
 # T-003: Implement Gate Config Zod Schema & Base-Ref Loader
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 1: Deterministic Gate Engine (Epic 1 / Story 1.1)
 - **Depends On:** `T-002`
 - **Unblocks:** `T-004`, `T-006`, `T-013`
