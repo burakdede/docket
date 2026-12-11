@@ -1,6 +1,6 @@
 # T-010: Add Workflow Validation & Governance Logic Tests
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 2: GitHub Actions Governance Pipeline (Epic 2)
 - **Depends On:** `T-007`, `T-008`, `T-009`
 - **Unblocks:** `T-016`

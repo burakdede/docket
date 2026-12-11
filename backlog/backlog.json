@@ -106,7 +106,7 @@
       "title": "Add Workflow Validation & Governance Logic Tests",
       "phase": "Phase 2: GitHub Actions Governance Pipeline",
       "epic": "Epic 2",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-007", "T-008", "T-009"],
       "spec_sections": ["§7.1", "§7.2", "§7.3", "§8"],
       "files": ["tests/templates/workflows.test.ts"],
