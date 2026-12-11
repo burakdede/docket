@@ -1,6 +1,6 @@
 # T-014: Implement `doctor`, `init`, `verify`, and `clean` CLI Commands
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 4: CLI Integration & E2E (Epic 1 & 3 / Stories 1.3, 3.3)
 - **Depends On:** `T-005`, `T-006`, `T-012`
 - **Unblocks:** `T-015`
