@@ -128,7 +128,7 @@
       "title": "Implement Bare Mirror, Worktree & Disclosure Trailer Manager",
       "phase": "Phase 3: Local Workspace & Agent Runner",
       "epic": "Epic 3 / Story 3.2",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-005"],
       "spec_sections": ["§1 (Invariant 4)", "§6.5", "§8"],
       "files": ["src/git/worktree.ts", "tests/git/worktree.test.ts"],

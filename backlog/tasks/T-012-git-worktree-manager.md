@@ -1,6 +1,6 @@
 # T-012: Implement Bare Mirror, Worktree & Disclosure Trailer Manager
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 3: Local Workspace & Agent Runner (Epic 3 / Story 3.2)
 - **Depends On:** `T-005`
 - **Unblocks:** `T-014`, `T-015`
