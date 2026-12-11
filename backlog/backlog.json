@@ -1,0 +1,182 @@
+{
+  "spec": "docket_v1_0_technical_architecture_implementation_specification.md",
+  "version": "1.0.0",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Initialize Package Manifest, TypeScript Config & Repository Layout",
+      "phase": "Phase 0: Foundation",
+      "epic": "Foundation",
+      "status": "todo",
+      "depends_on": [],
+      "spec_sections": ["§2", "§5", "§5.1", "§5.2"],
+      "files": ["package.json", "tsconfig.json", ".gitignore"],
+      "file": "backlog/tasks/T-001-package-and-tsconfig.md"
+    },
+    {
+      "id": "T-002",
+      "title": "Verify Build & Test Toolchain Baseline",
+      "phase": "Phase 0: Foundation",
+      "epic": "Foundation",
+      "status": "todo",
+      "depends_on": ["T-001"],
+      "spec_sections": ["§2", "§5.1"],
+      "files": ["src/cli.ts", "tests/smoke.test.ts"],
+      "file": "backlog/tasks/T-002-toolchain-baseline.md"
+    },
+    {
+      "id": "T-003",
+      "title": "Implement Gate Config Zod Schema & Base-Ref Loader",
+      "phase": "Phase 1: Deterministic Gate Engine",
+      "epic": "Epic 1 / Story 1.1",
+      "status": "todo",
+      "depends_on": ["T-002"],
+      "spec_sections": ["§4.1", "§6.1", "§8"],
+      "files": ["src/gate/schema.ts", "tests/gate/schema.test.ts"],
+      "file": "backlog/tasks/T-003-gate-schema-loader.md"
+    },
+    {
+      "id": "T-004",
+      "title": "Implement Hardened Git Diff Inspector & Policy Evaluator",
+      "phase": "Phase 1: Deterministic Gate Engine",
+      "epic": "Epic 1 / Story 1.2",
+      "status": "todo",
+      "depends_on": ["T-003"],
+      "spec_sections": ["§3 (Invariant 7)", "§6.2", "§8"],
+      "files": ["src/gate/diff.ts", "tests/gate/diff.test.ts"],
+      "file": "backlog/tasks/T-004-diff-inspector-policy.md"
+    },
+    {
+      "id": "T-005",
+      "title": "Implement Sequential Verification Runner & GateReport Generator",
+      "phase": "Phase 1: Deterministic Gate Engine",
+      "epic": "Epic 1 / Story 1.3",
+      "status": "todo",
+      "depends_on": ["T-004"],
+      "spec_sections": ["§6.3", "§8"],
+      "files": ["src/gate/runner.ts", "tests/gate/runner.test.ts"],
+      "file": "backlog/tasks/T-005-verification-runner.md"
+    },
+    {
+      "id": "T-006",
+      "title": "Create Canonical gates.yml & Constitution Templates",
+      "phase": "Phase 2: GitHub Actions Governance Pipeline",
+      "epic": "Epic 2",
+      "status": "todo",
+      "depends_on": ["T-003"],
+      "spec_sections": ["§4.1", "§5", "§6.7"],
+      "files": ["templates/gates.yml", "templates/constitution.md"],
+      "file": "backlog/tasks/T-006-gates-constitution-templates.md"
+    },
+    {
+      "id": "T-007",
+      "title": "Implement Atomic Issue Lease Workflow Template (docket-lease.yml)",
+      "phase": "Phase 2: GitHub Actions Governance Pipeline",
+      "epic": "Epic 2 / Story 2.1",
+      "status": "todo",
+      "depends_on": ["T-006"],
+      "spec_sections": ["§3 (Invariant 1)", "§4.2", "§7.1", "§8"],
+      "files": ["templates/docket-lease.yml"],
+      "file": "backlog/tasks/T-007-workflow-lease-template.md"
+    },
+    {
+      "id": "T-008",
+      "title": "Implement Fork-Safe Verification Workflow Template (docket-verify.yml)",
+      "phase": "Phase 2: GitHub Actions Governance Pipeline",
+      "epic": "Epic 2 / Story 2.2",
+      "status": "todo",
+      "depends_on": ["T-006"],
+      "spec_sections": ["§3 (Invariants 2, 4, 8)", "§7.2", "§8"],
+      "files": ["templates/docket-verify.yml"],
+      "file": "backlog/tasks/T-008-workflow-verify-template.md"
+    },
+    {
+      "id": "T-009",
+      "title": "Implement Trusted Governance & Drive-By Enforcer Template (docket-label.yml)",
+      "phase": "Phase 2: GitHub Actions Governance Pipeline",
+      "epic": "Epic 2 / Story 2.2",
+      "status": "todo",
+      "depends_on": ["T-007", "T-008"],
+      "spec_sections": ["§3 (Invariants 1-7)", "§7.3", "§8"],
+      "files": ["templates/docket-label.yml"],
+      "file": "backlog/tasks/T-009-workflow-label-template.md"
+    },
+    {
+      "id": "T-010",
+      "title": "Add Workflow Validation & Governance Logic Tests",
+      "phase": "Phase 2: GitHub Actions Governance Pipeline",
+      "epic": "Epic 2",
+      "status": "todo",
+      "depends_on": ["T-007", "T-008", "T-009"],
+      "spec_sections": ["§7.1", "§7.2", "§7.3", "§8"],
+      "files": ["tests/templates/workflows.test.ts"],
+      "file": "backlog/tasks/T-010-workflow-validation-tests.md"
+    },
+    {
+      "id": "T-011",
+      "title": "Implement Bot-Verified GitHub Lease Client",
+      "phase": "Phase 3: Local Workspace & Agent Runner",
+      "epic": "Epic 3 / Story 3.1",
+      "status": "todo",
+      "depends_on": ["T-002"],
+      "spec_sections": ["§3 (Invariant 1)", "§4.2", "§6.4", "§8"],
+      "files": ["src/github/lease.ts", "tests/github/lease.test.ts"],
+      "file": "backlog/tasks/T-011-github-lease-client.md"
+    },
+    {
+      "id": "T-012",
+      "title": "Implement Bare Mirror, Worktree & Disclosure Trailer Manager",
+      "phase": "Phase 3: Local Workspace & Agent Runner",
+      "epic": "Epic 3 / Story 3.2",
+      "status": "todo",
+      "depends_on": ["T-005"],
+      "spec_sections": ["§1 (Invariant 4)", "§6.5", "§8"],
+      "files": ["src/git/worktree.ts", "tests/git/worktree.test.ts"],
+      "file": "backlog/tasks/T-012-git-worktree-manager.md"
+    },
+    {
+      "id": "T-013",
+      "title": "Implement Prompt Compiler & Sandboxed Agent Runner",
+      "phase": "Phase 3: Local Workspace & Agent Runner",
+      "epic": "Epic 3 / Story 3.3",
+      "status": "todo",
+      "depends_on": ["T-003"],
+      "spec_sections": ["§3 (Invariant 9)", "§6.6", "§8"],
+      "files": ["src/agent/adapters.ts", "tests/agent/adapters.test.ts"],
+      "file": "backlog/tasks/T-013-agent-prompt-and-runner.md"
+    },
+    {
+      "id": "T-014",
+      "title": "Implement doctor, init, verify, and clean CLI Commands",
+      "phase": "Phase 4: CLI Integration & E2E",
+      "epic": "Epic 1 & 3 / Stories 1.3, 3.3",
+      "status": "todo",
+      "depends_on": ["T-005", "T-006", "T-012"],
+      "spec_sections": ["§6.7", "§8"],
+      "files": ["src/cli.ts", "tests/cli/commands.test.ts"],
+      "file": "backlog/tasks/T-014-cli-core-commands.md"
+    },
+    {
+      "id": "T-015",
+      "title": "Implement grab and release CLI Commands with 2x Retry & [y/N] Checkpoint",
+      "phase": "Phase 4: CLI Integration & E2E",
+      "epic": "Epic 3 / Story 3.3",
+      "status": "todo",
+      "depends_on": ["T-011", "T-012", "T-013", "T-014"],
+      "spec_sections": ["§1 (Invariant 4)", "§3 (Plane 1)", "§6.7", "§8"],
+      "files": ["src/cli.ts", "tests/cli/grab-release.test.ts"],
+      "file": "backlog/tasks/T-015-cli-grab-and-release.md"
+    },
+    {
+      "id": "T-016",
+      "title": "End-to-End Build, Package & Smoke Verification",
+      "phase": "Phase 4: CLI Integration & E2E",
+      "epic": "Release Readiness",
+      "status": "todo",
+      "depends_on": ["T-010", "T-015"],
+      "spec_sections": ["§2", "§5", "§6.7", "§8"],
+      "files": ["tests/e2e/cli-e2e.test.ts"],
+      "file": "backlog/tasks/T-016-e2e-build-and-smoke.md"
+    }
+  ]
+}
