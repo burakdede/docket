@@ -117,7 +117,7 @@
       "title": "Implement Bot-Verified GitHub Lease Client",
       "phase": "Phase 3: Local Workspace & Agent Runner",
       "epic": "Epic 3 / Story 3.1",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-002"],
       "spec_sections": ["§3 (Invariant 1)", "§4.2", "§6.4", "§8"],
       "files": ["src/github/lease.ts", "tests/github/lease.test.ts"],

@@ -1,6 +1,6 @@
 # T-011: Implement Bot-Verified GitHub Lease Client
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 3: Local Workspace & Agent Runner (Epic 3 / Story 3.1)
 - **Depends On:** `T-002`
 - **Unblocks:** `T-015`
