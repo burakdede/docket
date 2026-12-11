@@ -1,15 +1,51 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { createProgram, initRepository } from "../../src/cli.js";
+import { createProgram, defaultGrabDeps, detectEcosystem, initRepository, promptInitOptions } from "../../src/cli.js";
 import { GateConfigSchema } from "../../src/gate/schema.js";
 import { generateCompletionScript } from "../../src/ui/completion.js";
 
 describe("CLI core commands", () => {
+  it("detects Node, Python, Rust, Go, and fallback ecosystems", () => {
+    const dir = mkdtempSync(join(tmpdir(), "docket-eco-test-"));
+    try {
+      const nodeFull = join(dir, "node-full");
+      mkdirSync(nodeFull, { recursive: true });
+      writeFileSync(
+        join(nodeFull, "package.json"),
+        JSON.stringify({ scripts: { typecheck: "tsc", lint: "eslint", test: "node --test" } }),
+        "utf8"
+      );
+      assert.deepEqual(detectEcosystem(nodeFull).verifyCmds, [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test",
+      ]);
+
+      const nodeEmpty = join(dir, "node-empty");
+      mkdirSync(nodeEmpty, { recursive: true });
+      writeFileSync(join(nodeEmpty, "package.json"), JSON.stringify({}), "utf8");
+      assert.deepEqual(detectEcosystem(nodeEmpty).verifyCmds, ["npm test"]);
+
+      const rustDir = join(dir, "rust");
+      mkdirSync(rustDir, { recursive: true });
+      writeFileSync(join(rustDir, "Cargo.toml"), "[package]\nname='demo'\n", "utf8");
+      assert.equal(detectEcosystem(rustDir).installCmd, "cargo fetch");
+      assert.deepEqual(detectEcosystem(rustDir).verifyCmds, ["cargo test"]);
+
+      const fallbackDir = join(dir, "fallback");
+      mkdirSync(fallbackDir, { recursive: true });
+      assert.deepEqual(detectEcosystem(fallbackDir).verifyCmds, ["npm test"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("initRepository scaffolds valid gates.yml across ecosystems without clobbering constitution", () => {
     const dir = mkdtempSync(join(tmpdir(), "docket-init-test-"));
     try {
@@ -100,8 +136,182 @@ describe("CLI core commands", () => {
     }
   });
 
-  it("exposes expected commands on commander program", () => {
+  it("runs doctor, verify failure/--json, and invalid completion via built CLI", () => {
+    const cliPath = join(process.cwd(), "dist/cli.js");
+    const dir = mkdtempSync(join(tmpdir(), "docket-cli-doctor-"));
+    const binDir = join(dir, "bin");
+    const repoDir = join(dir, "repo");
+    mkdirSync(binDir, { recursive: true });
+    mkdirSync(repoDir, { recursive: true });
+
+    try {
+      // Mock git, gh, claude for passing doctor
+      for (const tool of ["git", "gh", "claude"]) {
+        const p = join(binDir, tool);
+        writeFileSync(p, `#!/bin/sh\necho "${tool} 1.0.0"\nexit 0\n`, "utf8");
+        chmodSync(p, 0o755);
+      }
+
+      const okDoc = spawnSync(process.execPath, [cliPath, "doctor"], {
+        env: { PATH: binDir },
+        encoding: "utf8",
+      });
+      assert.equal(okDoc.status, 0);
+      assert.match(okDoc.stdout, /Available agents: claude/);
+
+      // Empty PATH -> failing doctor
+      const failDoc = spawnSync(process.execPath, [cliPath, "doctor"], {
+        env: { PATH: join(dir, "empty-bin") },
+        encoding: "utf8",
+      });
+      assert.equal(failDoc.status, 1);
+      assert.match(failDoc.stderr, /\[MISSING\]/);
+
+      // Invalid completion shell
+      const badComp = spawnSync("node", [cliPath, "completion", "powershell"], {
+        encoding: "utf8",
+      });
+      assert.equal(badComp.status, 1);
+      assert.match(badComp.stderr, /Unsupported shell/);
+
+      // Failing verify (--json and text)
+      execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], {
+        cwd: repoDir,
+        stdio: "pipe",
+      });
+      initRepository({ cwd: repoDir });
+      execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "base"], { cwd: repoDir, stdio: "pipe" });
+
+      const failVerify = spawnSync("node", [cliPath, "verify", "--base", "HEAD"], {
+        cwd: repoDir,
+        encoding: "utf8",
+      });
+      assert.equal(failVerify.status, 1);
+      assert.match(failVerify.stderr, /empty_diff/);
+
+      const failVerifyJson = spawnSync("node", [cliPath, "verify", "--base", "HEAD", "--json"], {
+        cwd: repoDir,
+        encoding: "utf8",
+      });
+      assert.equal(failVerifyJson.status, 1);
+      assert.equal(JSON.parse(failVerifyJson.stdout).passed, false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exposes expected commands on commander program and executes in-process actions", async () => {
     const names = createProgram().commands.map((c) => c.name());
     assert.deepEqual(names, ["doctor", "init", "verify", "clean", "completion", "grab", "release"]);
+
+    const dir = mkdtempSync(join(tmpdir(), "docket-inproc-"));
+    const prevCwd = process.cwd();
+    const prevHome = process.env.DOCKET_HOME;
+    const prevExitCode = process.exitCode;
+    process.env.DOCKET_HOME = join(dir, "docket-home");
+    try {
+      execFileSync("git", ["init", "-b", "main"], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], {
+        cwd: dir,
+        stdio: "pipe",
+      });
+      mkdirSync(join(dir, "src"), { recursive: true });
+      mkdirSync(join(dir, "tests"), { recursive: true });
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({ name: "demo", scripts: { test: "node -e 'process.exit(0)'" } }),
+        "utf8"
+      );
+
+      process.chdir(dir);
+      await createProgram().parseAsync(["node", "docket", "init", "-y"]);
+      assert.ok(existsSync(join(dir, ".specify/gates.yml")));
+
+      writeFileSync(join(dir, "src/x.ts"), "export const x = 1;\n", "utf8");
+      execFileSync("git", ["add", "."], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "base"], { cwd: dir, stdio: "pipe" });
+      const baseSha = execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: dir,
+        encoding: "utf8",
+      }).trim();
+
+      writeFileSync(join(dir, "src/x.ts"), "export const x = 2;\n", "utf8");
+      writeFileSync(join(dir, "tests/x.test.ts"), "export const ok = true;\n", "utf8");
+      execFileSync("git", ["add", "."], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "feat"], { cwd: dir, stdio: "pipe" });
+
+      await createProgram().parseAsync(["node", "docket", "verify", "--base", baseSha, "--json"]);
+      await createProgram().parseAsync(["node", "docket", "verify", "--base", baseSha]);
+      await createProgram().parseAsync(["node", "docket", "clean"]);
+      await createProgram().parseAsync(["node", "docket", "doctor"]);
+      await createProgram().parseAsync(["node", "docket", "completion", "bash"]);
+
+      // Test promptInitOptions interactive wizard logic
+      const answers = ["pnpm install --ignore-scripts", "pnpm test, pnpm lint", "90", "y"];
+      let idx = 0;
+      const wizardRes = await promptInitOptions(
+        { installCmd: "npm ci --ignore-scripts", verifyCmds: ["npm test"] },
+        false,
+        async () => answers[idx++] ?? ""
+      );
+      assert.deepEqual(wizardRes, {
+        installCmd: "pnpm install --ignore-scripts",
+        verifyCmds: ["pnpm test", "pnpm lint"],
+        durationMinutes: 90,
+        copyWorkflows: true,
+      });
+
+      // Test defaultGrabDeps helpers on temp repo
+      writeFileSync(join(dir, "untracked.ts"), "export const u = 1;\n", "utf8");
+      defaultGrabDeps.stageUntracked(dir);
+      defaultGrabDeps.installDeps("node -e 'process.exit(0)'", dir);
+
+      const inStream = new PassThrough();
+      const outStream = new PassThrough();
+      inStream.end("y\n");
+      assert.equal(
+        await defaultGrabDeps.confirmDiff("Proceed? ", { input: inStream, output: outStream }),
+        true
+      );
+
+      await assert.rejects(
+        () => createProgram().parseAsync(["node", "docket", "grab", "acme/widget#42", "--agent", "bad"]),
+        /Unsupported agent/
+      );
+
+      // Test in-process release with a gh shim and doctor failure when PATH is empty
+      const binShim = join(dir, "shim-bin");
+      mkdirSync(binShim, { recursive: true });
+      writeFileSync(join(binShim, "gh"), "#!/bin/sh\nexit 0\n", "utf8");
+      chmodSync(join(binShim, "gh"), 0o755);
+      const prevPath = process.env.PATH ?? "";
+      process.env.PATH = `${binShim}:${prevPath}`;
+      try {
+        await createProgram().parseAsync(["node", "docket", "release", "acme/widget#42"]);
+      } finally {
+        process.env.PATH = prevPath;
+      }
+
+      process.env.PATH = join(dir, "missing-bin");
+      try {
+        await createProgram().parseAsync(["node", "docket", "doctor"]);
+        assert.equal(process.exitCode, 1);
+      } finally {
+        process.env.PATH = prevPath;
+      }
+    } finally {
+      process.exitCode = prevExitCode;
+      process.chdir(prevCwd);
+      if (prevHome === undefined) {
+        delete process.env.DOCKET_HOME;
+      } else {
+        process.env.DOCKET_HOME = prevHome;
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

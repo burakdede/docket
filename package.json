@@ -2,6 +2,7 @@
   "name": "docket",
   "version": "1.0.0",
   "description": "Spec-first, lease-protected open-source contributions for AI coding agents",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "docket": "./dist/cli.js"
@@ -15,7 +16,8 @@
   "scripts": {
     "build": "tsdown src/cli.ts --format esm --dts --clean",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && tsc -p tsconfig.test.json && node --test \".test-dist/tests/**/*.test.js\""
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test \".test-dist/tests/**/*.test.js\"",
+    "test:coverage": "npm run build && tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".test-dist/src/**\" --test-coverage-lines=95 --test-coverage-functions=95 \".test-dist/tests/**/*.test.js\""
   },
   "engines": {
     "node": ">=24.0.0"

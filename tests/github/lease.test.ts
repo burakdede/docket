@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -7,9 +7,12 @@ import { describe, it } from "node:test";
 import {
   acquireLease,
   extractBotLeaseState,
+  getAuthenticatedUser,
+  getDefaultBranch,
   GITHUB_ACTIONS_BOT_ID,
   parseIssueUrl,
   postReleaseComment,
+  resolveRepoFromGitRemote,
   type GhClient,
 } from "../../src/github/lease.js";
 
@@ -195,5 +198,119 @@ describe("acquireLease & postReleaseComment", () => {
       "--body",
       "/release",
     ]);
+  });
+
+  it("handles getAuthenticatedUser, getDefaultBranch, missing agent-ready, pr_submitted, race loss, and timeout", async () => {
+    const ghMeta: GhClient = {
+      exec(args) {
+        if (args[1] === "user") return "octocat\n";
+        if (args[1] === "repos/acme/widget") return "main\n";
+        return "";
+      },
+    };
+    assert.equal(getAuthenticatedUser(ghMeta), "octocat");
+    assert.equal(getDefaultBranch("acme", "widget", ghMeta), "main");
+
+    // Missing agent-ready
+    const ghNoLabel: GhClient = {
+      exec: (args) =>
+        args[1]?.endsWith("/issues/1")
+          ? JSON.stringify({ title: "T", body: "B", labels: [] })
+          : JSON.stringify([]),
+    };
+    await assert.rejects(
+      () => acquireLease("acme", "widget", 1, "alice", { gh: ghNoLabel }),
+      /not labeled 'agent-ready'/
+    );
+
+    // Already pr_submitted
+    const ghPrSubmitted: GhClient = {
+      exec: (args) =>
+        args[1]?.endsWith("/issues/2")
+          ? JSON.stringify({ title: "T", body: "B", labels: [{ name: "agent-ready" }] })
+          : JSON.stringify([
+              {
+                user: { id: GITHUB_ACTIONS_BOT_ID },
+                body: '<!-- docket:state {"v":1,"status":"pr_submitted","holder":"bob","expires_at":null,"pr_number":77} -->',
+              },
+            ]),
+    };
+    await assert.rejects(
+      () => acquireLease("acme", "widget", 2, "alice", { gh: ghPrSubmitted }),
+      /verified PR \(#77\)/
+    );
+
+    // Lost lease race during polling
+    let commented = false;
+    const ghRaceLost: GhClient = {
+      exec(args) {
+        if (args[0] === "issue") {
+          commented = true;
+          return "";
+        }
+        if (args[1]?.endsWith("/issues/3")) {
+          return JSON.stringify({ title: "T", body: "B", labels: [{ name: "agent-ready" }] });
+        }
+        return JSON.stringify(
+          commented
+            ? [
+                {
+                  user: { id: GITHUB_ACTIONS_BOT_ID },
+                  body: `<!-- docket:state {"v":1,"status":"leased","holder":"eve","expires_at":"${futureIso}"} -->`,
+                },
+              ]
+            : []
+        );
+      },
+    };
+    await assert.rejects(
+      () => acquireLease("acme", "widget", 3, "alice", { gh: ghRaceLost, sleep: async () => {} }),
+      /Lost lease race.*@eve/
+    );
+
+    // Timeout waiting for confirmation
+    const ghTimeout: GhClient = {
+      exec(args) {
+        if (args[0] === "issue") return "";
+        if (args[1]?.endsWith("/issues/4")) {
+          return JSON.stringify({ title: "T", body: "B", labels: [{ name: "agent-ready" }] });
+        }
+        return JSON.stringify([]);
+      },
+    };
+    await assert.rejects(
+      () =>
+        acquireLease("acme", "widget", 4, "alice", {
+          gh: ghTimeout,
+          sleep: async () => new Promise((r) => setTimeout(r, 15)),
+          timeoutMs: 10,
+        }),
+      /Timed out waiting/
+    );
+
+    // Non-GitHub remote resolution returns null and #N throws
+    const noGhDir = mkdtempSync(join(tmpdir(), "docket-nogh-"));
+    try {
+      assert.equal(resolveRepoFromGitRemote(noGhDir), null);
+      assert.throws(() => parseIssueUrl("#42", { cwd: noGhDir }), /Cannot resolve repository/);
+    } finally {
+      rmSync(noGhDir, { recursive: true, force: true });
+    }
+
+    // Exercise defaultGhClient with a temporary gh shim on PATH
+    const shimDir = mkdtempSync(join(tmpdir(), "docket-ghshim-"));
+    const prevPath = process.env.PATH ?? "";
+    process.env.PATH = `${shimDir}:${prevPath}`;
+    try {
+      const ghBin = join(shimDir, "gh");
+      writeFileSync(ghBin, '#!/bin/sh\necho "shim-user"\n', "utf8");
+      chmodSync(ghBin, 0o755);
+      assert.equal(getAuthenticatedUser(), "shim-user");
+      assert.equal(getDefaultBranch("acme", "widget"), "shim-user");
+      postReleaseComment("acme", "widget", 42);
+    } finally {
+      process.env.PATH = prevPath;
+      rmSync(shimDir, { recursive: true, force: true });
+    }
   });
 });

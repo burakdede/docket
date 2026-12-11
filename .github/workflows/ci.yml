@@ -28,7 +28,7 @@ jobs:
         run: npm run typecheck
       - name: Build CLI bundle
         run: npm run build
-      - name: Run unit, integration, and E2E tests
-        run: npm test
+      - name: Run unit, integration, and E2E tests (95%+ coverage gate)
+        run: npm run test:coverage
       - name: Verify npm package tarball
         run: npm pack --dry-run

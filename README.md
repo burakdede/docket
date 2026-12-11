@@ -36,7 +36,7 @@ npx docket grab owner/repo#42 --agent claude
 - [`docket clean`](./docs/commands.md#docket-clean) — Prune cached worktrees under `~/.docket/workspaces`
 - [`docket completion`](./docs/commands.md#docket-completion) — Generate `bash`, `zsh`, or `fish` autocomplete scripts
 
-## Documentation
+## Documentation & License
 
 - [Maintainer Guide](./docs/maintainers.md) · [Contributor Guide](./docs/contributors.md) · [CLI Reference](./docs/commands.md)
-- [Configuration (`.specify/gates.yml`)](./docs/configuration.md) · [Architecture & Security](./docs/architecture.md) · [Contributing](./CONTRIBUTING.md)
+- [Configuration (`.specify/gates.yml`)](./docs/configuration.md) · [Architecture & Security](./docs/architecture.md) · [Contributing](./CONTRIBUTING.md) · [MIT License](./LICENSE)

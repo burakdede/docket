@@ -157,4 +157,33 @@ describe("inspectGitDiff & evaluateDiffPolicy", () => {
       rmSync(repoDir, { recursive: true, force: true });
     }
   });
+
+  it("enforces max_lines_added and allowed_paths", () => {
+    const violations = evaluateDiffPolicy(
+      [
+        {
+          path: "docs/note.md",
+          added: 12,
+          deleted: 0,
+          addedBytes: 120,
+          isBinary: false,
+          isSymlink: false,
+          isSubmodule: false,
+        },
+        {
+          path: "tests/note.test.ts",
+          added: 2,
+          deleted: 0,
+          addedBytes: 20,
+          isBinary: false,
+          isSymlink: false,
+          isSubmodule: false,
+        },
+      ],
+      makeConfig({ max_lines_added: 10 })
+    );
+    const rules = violations.map((v) => v.rule);
+    assert.ok(rules.includes("max_lines_added"));
+    assert.ok(rules.includes("allowed_paths"));
+  });
 });

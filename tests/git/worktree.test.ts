@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   cleanAllWorktrees,
+  commitPushAndCreatePr,
   formatCommitMessage,
   formatPrBody,
+  getDiffSummaryForReview,
   getWorktreePath,
   prepareIssueWorktree,
   removeIssueWorktree,
@@ -113,6 +115,111 @@ describe("worktree & disclosure helpers", () => {
       removeIssueWorktree("acme", "widget", 15);
       assert.equal(cleanAllWorktrees(), 0);
     } finally {
+      if (prevHome === undefined) {
+        delete process.env.DOCKET_HOME;
+      } else {
+        process.env.DOCKET_HOME = prevHome;
+      }
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reviews diff summary and executes commitPushAndCreatePr with --force-with-lease and gh shim", () => {
+    const root = mkdtempSync(join(tmpdir(), "docket-pr-test-"));
+    const originRepo = join(root, "origin-repo");
+    const forkBare = join(root, "fork-bare.git");
+    const binDir = join(root, "bin");
+    const docketHome = join(root, "docket-home");
+    const prevHome = process.env.DOCKET_HOME;
+    const prevPath = process.env.PATH ?? "";
+    process.env.DOCKET_HOME = docketHome;
+    process.env.PATH = `${binDir}:${prevPath}`;
+
+    try {
+      mkdirSync(originRepo, { recursive: true });
+      mkdirSync(binDir, { recursive: true });
+      execFileSync("git", ["init", "-b", "main"], { cwd: originRepo, stdio: "pipe" });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: originRepo, stdio: "pipe" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], {
+        cwd: originRepo,
+        stdio: "pipe",
+      });
+      writeFileSync(join(originRepo, "README.md"), "# Test\n", "utf8");
+      execFileSync("git", ["add", "."], { cwd: originRepo, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "initial"], { cwd: originRepo, stdio: "pipe" });
+
+      execFileSync("git", ["clone", "--bare", originRepo, forkBare], { stdio: "pipe" });
+
+      // Shim `gh` to handle `pr create`
+      const ghShim = join(binDir, "gh");
+      writeFileSync(
+        ghShim,
+        `#!/bin/sh\necho "https://github.com/acme/widget/pull/101"\n`,
+        "utf8"
+      );
+      chmodSync(ghShim, 0o755);
+
+      const { worktreePath, branchName } = prepareIssueWorktree({
+        owner: "acme",
+        repo: "widget",
+        defaultBranch: "main",
+        issueNumber: 21,
+        contributorLogin: "alice",
+        upstreamUrl: originRepo,
+        skipForkEnsure: true,
+      });
+
+      execFileSync("git", ["-C", worktreePath, "remote", "set-url", "fork", forkBare], {
+        stdio: "pipe",
+      });
+      execFileSync("git", ["-C", worktreePath, "config", "user.name", "Alice"], { stdio: "pipe" });
+      execFileSync("git", ["-C", worktreePath, "config", "user.email", "alice@example.com"], {
+        stdio: "pipe",
+      });
+
+      mkdirSync(join(worktreePath, ".docket"), { recursive: true });
+      writeFileSync(join(worktreePath, ".docket/TASK.md"), "secret prompt\n", "utf8");
+      writeFileSync(join(worktreePath, "fix.ts"), "export const fixed = true;\n", "utf8");
+      execFileSync("git", ["-C", worktreePath, "add", "fix.ts"], { stdio: "pipe" });
+      execFileSync("git", ["-C", worktreePath, "commit", "-m", "wip"], { stdio: "pipe" });
+
+      const stat = getDiffSummaryForReview(worktreePath, "upstream/main");
+      assert.match(stat, /fix\.ts/);
+
+      // Add an uncommitted change for commitPushAndCreatePr to commit & push
+      writeFileSync(join(worktreePath, "fix.ts"), "export const fixed = 2;\n", "utf8");
+
+      const prUrl = commitPushAndCreatePr({
+        worktreePath,
+        owner: "acme",
+        repo: "widget",
+        defaultBranch: "main",
+        contributorLogin: "alice",
+        branchName,
+        issueNumber: 21,
+        issueTitle: "Fix bug",
+        agentName: "claude",
+        appendTrailer: true,
+        report: {
+          passed: true,
+          head_sha: "abc",
+          base_ref: "upstream/main",
+          files_changed: 1,
+          lines_added: 1,
+          bytes_added: 27,
+          violations: [],
+          command_results: [],
+        },
+      });
+
+      assert.equal(prUrl, "https://github.com/acme/widget/pull/101");
+      assert.equal(existsSync(join(worktreePath, ".docket")), false);
+
+      // cleanAllWorktrees when workspaces dir does not exist returns 0
+      rmSync(join(docketHome, "workspaces"), { recursive: true, force: true });
+      assert.equal(cleanAllWorktrees(), 0);
+    } finally {
+      process.env.PATH = prevPath;
       if (prevHome === undefined) {
         delete process.env.DOCKET_HOME;
       } else {

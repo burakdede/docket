@@ -171,6 +171,55 @@ ${allowedPaths.map((p) => `    - ${p}`).join("\n")}
   return { installCmd, verifyCmds, copiedWorkflows };
 }
 
+/**
+ * Interactive TTY prompt flow for `docket init`, confirming ecosystem defaults.
+ */
+export async function promptInitOptions(
+  detected: { installCmd: string; verifyCmds: string[] },
+  initialCopyWorkflows: boolean,
+  ask: (q: string) => Promise<string>
+): Promise<InitWizardResult> {
+  let installCmd = detected.installCmd;
+  let verifyCmds = detected.verifyCmds;
+  let durationMinutes = 120;
+  let copyWorkflows = initialCopyWorkflows;
+
+  console.log(ui.bold("docket interactive setup"));
+  const installAns = await ask(`Install command [${installCmd}]: `);
+  if (installAns.trim()) installCmd = installAns.trim();
+
+  const verifyDefault = verifyCmds.join(", ");
+  const verifyAns = await ask(`Verification commands (comma-separated) [${verifyDefault}]: `);
+  if (verifyAns.trim()) {
+    verifyCmds = verifyAns
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  const durAns = await ask(`Lease duration in minutes [${durationMinutes}]: `);
+  if (durAns.trim()) {
+    const parsed = Number.parseInt(durAns.trim(), 10);
+    if (!Number.isNaN(parsed) && parsed >= 15 && parsed <= 480) {
+      durationMinutes = parsed;
+    }
+  }
+
+  if (!copyWorkflows) {
+    const wfAns = await ask("Install GitHub Actions workflows into .github/workflows/? [Y/n]: ");
+    copyWorkflows = wfAns.trim().toLowerCase() !== "n";
+  }
+
+  return { installCmd, verifyCmds, durationMinutes, copyWorkflows };
+}
+
+export interface InitWizardResult {
+  installCmd: string;
+  verifyCmds: string[];
+  durationMinutes: number;
+  copyWorkflows: boolean;
+}
+
 export function createProgram(): Command {
   const program = new Command();
 
@@ -245,53 +294,27 @@ Examples:
     .option("-y, --yes", "Accept detected defaults without interactive prompts", false)
     .action(async (opts: { workflows?: boolean; yes?: boolean }) => {
       const detected = detectEcosystem();
-      let installCmd = detected.installCmd;
-      let verifyCmds = detected.verifyCmds;
-      let durationMinutes = 120;
-      let copyWorkflows = Boolean(opts.workflows);
+      let initOpts: InitWizardResult = {
+        installCmd: detected.installCmd,
+        verifyCmds: detected.verifyCmds,
+        durationMinutes: 120,
+        copyWorkflows: Boolean(opts.workflows),
+      };
 
       if (!opts.yes && process.stdin.isTTY && process.stdout.isTTY) {
         const rl = createInterface({ input, output });
         try {
-          console.log(ui.bold("docket interactive setup"));
-          const installAns = await rl.question(`Install command [${installCmd}]: `);
-          if (installAns.trim()) installCmd = installAns.trim();
-
-          const verifyDefault = verifyCmds.join(", ");
-          const verifyAns = await rl.question(
-            `Verification commands (comma-separated) [${verifyDefault}]: `
-          );
-          if (verifyAns.trim()) {
-            verifyCmds = verifyAns
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean);
-          }
-
-          const durAns = await rl.question(`Lease duration in minutes [${durationMinutes}]: `);
-          if (durAns.trim()) {
-            const parsed = Number.parseInt(durAns.trim(), 10);
-            if (!Number.isNaN(parsed) && parsed >= 15 && parsed <= 480) {
-              durationMinutes = parsed;
-            }
-          }
-
-          if (!copyWorkflows) {
-            const wfAns = await rl.question(
-              "Install GitHub Actions workflows into .github/workflows/? [Y/n]: "
-            );
-            copyWorkflows = wfAns.trim().toLowerCase() !== "n";
-          }
+          initOpts = await promptInitOptions(detected, initOpts.copyWorkflows, (q) => rl.question(q));
         } finally {
           rl.close();
         }
       }
 
       const result = initRepository({
-        workflows: copyWorkflows,
-        installCmd,
-        verifyCmds,
-        durationMinutes,
+        workflows: initOpts.copyWorkflows,
+        installCmd: initOpts.installCmd,
+        verifyCmds: initOpts.verifyCmds,
+        durationMinutes: initOpts.durationMinutes,
       });
       okLine("Initialized .specify/gates.yml and .specify/memory/constitution.md");
       if (result.copiedWorkflows.length > 0) {
@@ -401,11 +424,14 @@ export interface GrabDeps {
   stageUntracked: (worktreePath: string) => void;
   runAllGates: typeof runAllGates;
   getDiffSummaryForReview: typeof getDiffSummaryForReview;
-  confirmDiff: (promptText: string) => Promise<boolean>;
+  confirmDiff: (
+    promptText: string,
+    io?: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream }
+  ) => Promise<boolean>;
   commitPushAndCreatePr: typeof commitPushAndCreatePr;
 }
 
-const defaultGrabDeps: GrabDeps = {
+export const defaultGrabDeps: GrabDeps = {
   parseIssueUrl,
   getAuthenticatedUser,
   getDefaultBranch,
@@ -427,8 +453,8 @@ const defaultGrabDeps: GrabDeps = {
   },
   runAllGates,
   getDiffSummaryForReview,
-  async confirmDiff(promptText) {
-    const rl = createInterface({ input, output });
+  async confirmDiff(promptText, io = { input, output }) {
+    const rl = createInterface({ input: io.input, output: io.output });
     try {
       const answer = await rl.question(promptText);
       return answer.trim().toLowerCase() === "y";
