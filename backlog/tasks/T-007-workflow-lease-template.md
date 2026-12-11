@@ -1,6 +1,6 @@
 # T-007: Implement Atomic Issue Lease Workflow Template (`docket-lease.yml`)
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 2: GitHub Actions Governance Pipeline (Epic 2 / Story 2.1)
 - **Depends On:** `T-006`
 - **Unblocks:** `T-009`, `T-010`
