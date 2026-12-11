@@ -1,6 +1,6 @@
 # T-001: Initialize Package Manifest, TypeScript Config & Repository Layout
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 0: Foundation
 - **Depends On:** None
 - **Unblocks:** `T-002`

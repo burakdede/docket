@@ -7,7 +7,7 @@
       "title": "Initialize Package Manifest, TypeScript Config & Repository Layout",
       "phase": "Phase 0: Foundation",
       "epic": "Foundation",
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
       "spec_sections": ["§2", "§5", "§5.1", "§5.2"],
       "files": ["package.json", "tsconfig.json", ".gitignore"],

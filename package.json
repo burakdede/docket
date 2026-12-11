@@ -1,0 +1,35 @@
+{
+  "name": "docket",
+  "version": "1.0.0",
+  "description": "Spec-first, lease-protected open-source contributions for AI coding agents",
+  "type": "module",
+  "bin": {
+    "docket": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown src/cli.ts --format esm --dts --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "commander": "^15.1.0",
+    "picomatch": "^4.0.2",
+    "yaml": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/picomatch": "^4.0.0",
+    "tsdown": "^0.23.0",
+    "typescript": "^5.8.2"
+  }
+}
