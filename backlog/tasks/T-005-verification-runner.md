@@ -1,6 +1,6 @@
 # T-005: Implement Sequential Verification Runner & GateReport Generator
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 1: Deterministic Gate Engine (Epic 1 / Story 1.3)
 - **Depends On:** `T-004`
 - **Unblocks:** `T-012`, `T-014`
