@@ -102,4 +102,15 @@ describe("GitHub Actions workflow & config templates", () => {
     assert.equal([..."Fixes #10 and resolves #11".matchAll(singleIssueRe)].length, 2);
     assert.equal([..."No issue link".matchAll(singleIssueRe)].length, 0);
   });
+
+  it("validates repository CI and release workflows", () => {
+    const ci = parseYaml(readFileSync(".github/workflows/ci.yml", "utf8")) as WorkflowDoc;
+    assert.equal(ci.name, "ci");
+    assert.ok(ci.jobs.test);
+
+    const release = parseYaml(readFileSync(".github/workflows/release.yml", "utf8")) as WorkflowDoc;
+    assert.equal(release.name, "release");
+    assert.ok(release.jobs.release);
+    assert.equal(release.jobs.release.permissions?.contents, "write");
+  });
 });

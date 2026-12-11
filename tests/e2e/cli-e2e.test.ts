@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { GateReport } from "../../src/gate/runner.js";
@@ -91,6 +91,30 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
       assert.equal(report.files_changed, 2);
     } finally {
       rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it("emits shell completion scripts via built CLI and validates all doc links", () => {
+    const cliPath = join(process.cwd(), "dist/cli.js");
+    for (const shell of ["bash", "zsh", "fish"]) {
+      const out = execFileSync("node", [cliPath, "completion", shell], { encoding: "utf8" });
+      assert.ok(out.length > 50, `completion output for ${shell} should be non-empty`);
+    }
+
+    const docFiles = [
+      "README.md",
+      "CONTRIBUTING.md",
+      ...readdirSync("docs").map((f) => join("docs", f)),
+    ];
+    const linkRe = /\[[^\]]+\]\((\.[^)#]+)(?:#[^)]+)?\)/g;
+    for (const file of docFiles) {
+      const content = readFileSync(file, "utf8");
+      for (const match of content.matchAll(linkRe)) {
+        const rel = match[1];
+        if (!rel) continue;
+        const target = resolve(dirname(file), rel);
+        assert.ok(existsSync(target), `Broken doc link in ${file}: ${rel}`);
+      }
     }
   });
 });
