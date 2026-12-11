@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
@@ -26,9 +30,45 @@ describe("parseIssueUrl", () => {
     );
   });
 
+  it("parses owner/repo#N and owner/repo/issues/N shorthands", () => {
+    assert.deepEqual(parseIssueUrl("acme/widget#42"), {
+      owner: "acme",
+      repo: "widget",
+      issueNumber: 42,
+    });
+    assert.deepEqual(parseIssueUrl("acme/widget/issues/99"), {
+      owner: "acme",
+      repo: "widget",
+      issueNumber: 99,
+    });
+  });
+
+  it("auto-expands #N and N from local git remote", () => {
+    const dir = mkdtempSync(join(tmpdir(), "docket-remote-test-"));
+    try {
+      execFileSync("git", ["init"], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/widget.git"], {
+        cwd: dir,
+        stdio: "pipe",
+      });
+      assert.deepEqual(parseIssueUrl("#42", { cwd: dir }), {
+        owner: "acme",
+        repo: "widget",
+        issueNumber: 42,
+      });
+      assert.deepEqual(parseIssueUrl("42", { cwd: dir }), {
+        owner: "acme",
+        repo: "widget",
+        issueNumber: 42,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects non-issue or non-GitHub URLs", () => {
-    assert.throws(() => parseIssueUrl("https://github.com/acme/widget/pull/5"), /Invalid GitHub/);
-    assert.throws(() => parseIssueUrl("https://gitlab.com/acme/widget/issues/5"), /Invalid GitHub/);
+    assert.throws(() => parseIssueUrl("https://github.com/acme/widget/pull/5"), /Invalid issue/);
+    assert.throws(() => parseIssueUrl("https://gitlab.com/acme/widget/issues/5"), /Invalid issue/);
   });
 });
 

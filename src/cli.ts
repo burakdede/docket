@@ -185,7 +185,9 @@ Examples:
   $ docket doctor
   $ docket init --workflows
   $ docket verify --base origin/main
-  $ docket grab https://github.com/owner/repo/issues/42 --agent claude
+  $ docket grab owner/repo#42 --agent claude
+  $ docket grab #42                          # auto-resolves repo from git remote
+  $ docket release owner/repo#42
   $ docket completion zsh >> ~/.zshrc
 `
     );
@@ -194,9 +196,10 @@ Examples:
     .command("doctor")
     .description("Verify git, gh CLI authentication, and local coding agent availability")
     .action(() => {
+      let allOk = true;
       const required = [
-        { name: "Git", cmd: "git", args: ["--version"] },
-        { name: "GitHub CLI auth", cmd: "gh", args: ["auth", "status"] },
+        { name: "Git", cmd: "git", args: ["--version"], hint: "Install git from https://git-scm.com" },
+        { name: "GitHub CLI auth", cmd: "gh", args: ["auth", "status"], hint: "Run: gh auth login" },
       ];
       for (const check of required) {
         try {
@@ -207,8 +210,9 @@ Examples:
           const firstLine = out.split("\n")[0] ?? "";
           okLine(check.name, check.cmd === "git" ? firstLine : undefined);
         } catch {
-          failLine(check.name, `(${check.cmd} ${check.args.join(" ")})`);
+          failLine(check.name, `(${check.hint})`);
           process.exitCode = 1;
+          allOk = false;
         }
       }
 
@@ -218,8 +222,19 @@ Examples:
       if (agents.length === 0) {
         failLine("Local coding agent", "(install 'claude' or 'codex' CLI)");
         process.exitCode = 1;
+        allOk = false;
       } else {
         okLine(`Available agents: ${agents.join(", ")}`);
+      }
+
+      if (allOk) {
+        console.log(
+          ui.dim(
+            "\nNext: Run 'docket grab owner/repo#42' to claim an issue, or 'docket init' in a repo to set up gates."
+          )
+        );
+      } else {
+        console.log(ui.dim("\nNext: Fix the missing items above, then re-run 'docket doctor'."));
       }
     });
 
@@ -281,10 +296,15 @@ Examples:
       okLine("Initialized .specify/gates.yml and .specify/memory/constitution.md");
       if (result.copiedWorkflows.length > 0) {
         okLine("Installed .github/workflows/", result.copiedWorkflows.join(", "));
+        console.log(
+          ui.dim(
+            "Next: Create 'agent-ready', 'leased', and 'ready-to-merge' labels on GitHub, customize .specify/gates.yml, and run 'docket verify --base HEAD'."
+          )
+        );
       } else {
         console.log(
           ui.dim(
-            "Next: Add docket-lease.yml, docket-verify.yml, and docket-label.yml to .github/workflows/ (or re-run with --workflows)."
+            "Next: Run 'docket init --workflows -y' to install GitHub Actions workflows, or 'docket verify --base HEAD' to test local gates."
           )
         );
       }
@@ -315,12 +335,16 @@ Examples:
         for (const v of report.violations) {
           console.error(`  ${ui.red("-")} ${ui.bold(`[${v.rule}]`)} ${v.message}`);
         }
+        console.error(
+          ui.dim(`\nNext: Resolve the violations above and re-run 'docket verify --base ${opts.base}'.`)
+        );
         process.exit(1);
       }
 
       console.log(
         `${ui.green("✔")} docket gate verification PASSED (${report.files_changed} files, +${report.lines_added} lines, ${formatBytes(report.bytes_added)}).`
       );
+      console.log(ui.dim("Next: Your diff satisfies .specify/gates.yml and is ready for PR review."));
     });
 
   program
@@ -329,6 +353,7 @@ Examples:
     .action(() => {
       const count = cleanAllWorktrees();
       console.log(`Removed ${count} workspace(s).`);
+      console.log(ui.dim("Next: Run 'docket grab owner/repo#42' to start a fresh workspace."));
     });
 
   program
@@ -344,20 +369,20 @@ Examples:
     });
 
   program
-    .command("grab <issueUrl>")
-    .description("Lease an agent-ready issue, execute local agent, verify gates, and open PR")
+    .command("grab <issue>")
+    .description("Lease an agent-ready issue (owner/repo#42, #42, or URL), run agent, verify, and open PR")
     .option("--agent <name>", "Local coding agent CLI (claude | codex)", "claude")
     .option("--max-turns <n>", "Max agent reasoning turns per attempt", "25")
     .option("-y, --yes", "Skip interactive diff confirmation prompt before creating PR", false)
-    .action(async (issueUrl: string, opts: { agent: string; maxTurns: string; yes?: boolean }) => {
-      await executeGrab(issueUrl, opts);
+    .action(async (issue: string, opts: { agent: string; maxTurns: string; yes?: boolean }) => {
+      await executeGrab(issue, opts);
     });
 
   program
-    .command("release <issueUrl>")
-    .description("Release an active issue lease and clean up local worktree")
-    .action((issueUrl: string) => {
-      executeRelease(issueUrl);
+    .command("release <issue>")
+    .description("Release an active issue lease (owner/repo#42, #42, or URL) and clean worktree")
+    .action((issue: string) => {
+      executeRelease(issue);
     });
 
   return program;
@@ -497,7 +522,11 @@ export async function executeGrab(
         );
         if (!confirmed) {
           console.log("PR creation aborted. Worktree preserved for inspection.");
-          console.log(ui.dim(`Run 'docket release ${issueUrl}' if you do not intend to submit.`));
+          console.log(
+            ui.dim(
+              `Next: Inspect changes at ${worktreePath}, or run 'docket release ${owner}/${repo}#${issueNumber}' to free the issue.`
+            )
+          );
           return { status: "aborted", report };
         }
       }
@@ -517,6 +546,11 @@ export async function executeGrab(
         report,
       });
       okLine(`Pull request created: ${prUrl}`);
+      console.log(
+        ui.dim(
+          "Next: Monitor CI checks on your PR, or run 'docket clean' later to prune cached workspaces."
+        )
+      );
       return { status: "submitted", prUrl, report };
     }
 
@@ -528,7 +562,9 @@ export async function executeGrab(
     ui.red(`\nExhausted ${maxAttempts} attempts without passing gates. PR creation blocked.`)
   );
   console.error(`Worktree preserved at: ${worktreePath}`);
-  console.error(`Fix manually and push, or run: docket release ${issueUrl}`);
+  console.error(
+    `Next: Fix manually at ${worktreePath} and run 'docket verify --base ${baseRef}', or run 'docket release ${owner}/${repo}#${issueNumber}'.`
+  );
   if (deps === defaultGrabDeps) {
     process.exit(1);
   }
@@ -550,6 +586,9 @@ export function executeRelease(
   deps.postReleaseComment(owner, repo, issueNumber);
   deps.removeIssueWorktree(owner, repo, issueNumber);
   okLine(`Released lease and cleaned worktree for ${owner}/${repo}#${issueNumber}.`);
+  console.log(
+    ui.dim("Next: Run 'docket grab <other-issue>' to pick up another issue, or 'docket clean'.")
+  );
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
