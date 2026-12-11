@@ -1,6 +1,6 @@
 # T-002: Verify Build & Test Toolchain Baseline
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 0: Foundation
 - **Depends On:** `T-001`
 - **Unblocks:** `T-003`, `T-011`

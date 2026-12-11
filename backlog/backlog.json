@@ -18,7 +18,7 @@
       "title": "Verify Build & Test Toolchain Baseline",
       "phase": "Phase 0: Foundation",
       "epic": "Foundation",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-001"],
       "spec_sections": ["§2", "§5.1"],
       "files": ["src/cli.ts", "tests/smoke.test.ts"],
