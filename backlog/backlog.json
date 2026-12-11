@@ -172,7 +172,7 @@
       "title": "End-to-End Build, Package & Smoke Verification",
       "phase": "Phase 4: CLI Integration & E2E",
       "epic": "Release Readiness",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-010", "T-015"],
       "spec_sections": ["§2", "§5", "§6.7", "§8"],
       "files": ["tests/e2e/cli-e2e.test.ts"],

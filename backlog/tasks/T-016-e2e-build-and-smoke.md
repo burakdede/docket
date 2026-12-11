@@ -1,6 +1,6 @@
 # T-016: End-to-End Build, Package & Smoke Verification
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 4: CLI Integration & E2E (Release Readiness)
 - **Depends On:** `T-010`, `T-015`
 - **Unblocks:** None (Final Release Gate)

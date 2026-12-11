@@ -1,0 +1,96 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { GateReport } from "../../src/gate/runner.js";
+
+describe("E2E build, packaging, and CLI smoke tests", () => {
+  it("bundles dist/cli.js with shebang and clean npm pack contents", () => {
+    const cliPath = join(process.cwd(), "dist/cli.js");
+    assert.ok(existsSync(cliPath), "dist/cli.js must exist after npm run build");
+
+    const head = readFileSync(cliPath, "utf8").slice(0, 64);
+    assert.ok(head.startsWith("#!/usr/bin/env node"), "dist/cli.js must start with node shebang");
+
+    const helpOut = execFileSync("node", [cliPath, "--help"], { encoding: "utf8" });
+    assert.match(helpOut, /doctor/);
+    assert.match(helpOut, /init/);
+    assert.match(helpOut, /verify/);
+    assert.match(helpOut, /grab/);
+    assert.match(helpOut, /release/);
+    assert.match(helpOut, /clean/);
+    assert.match(helpOut, /completion/);
+
+    const packJson = execFileSync("npm", ["pack", "--dry-run", "--json"], {
+      encoding: "utf8",
+    });
+    const parsed = JSON.parse(packJson) as
+      | Array<{ files: Array<{ path: string }> }>
+      | { docket?: { files: Array<{ path: string }> } };
+    const packEntry = Array.isArray(parsed) ? parsed[0] : parsed.docket;
+    const paths = (packEntry?.files ?? []).map((f) => f.path);
+
+    assert.ok(paths.includes("dist/cli.js"));
+    assert.ok(paths.includes("templates/gates.yml"));
+    assert.ok(paths.includes("templates/docket-lease.yml"));
+    assert.ok(paths.includes("templates/docket-verify.yml"));
+    assert.ok(paths.includes("templates/docket-label.yml"));
+    assert.equal(
+      paths.some((p) => p.startsWith("src/") || p.startsWith("tests/") || p.startsWith("backlog/")),
+      false
+    );
+  });
+
+  it("runs init --workflows and verify --trust-base-config --json end-to-end", () => {
+    const cliPath = join(process.cwd(), "dist/cli.js");
+    const repoDir = mkdtempSync(join(tmpdir(), "docket-e2e-"));
+    try {
+      execFileSync("git", ["init", "-b", "main"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["config", "user.email", "test@example.com"], {
+        cwd: repoDir,
+        stdio: "pipe",
+      });
+      mkdirSync(join(repoDir, "src"), { recursive: true });
+      mkdirSync(join(repoDir, "tests"), { recursive: true });
+      writeFileSync(
+        join(repoDir, "package.json"),
+        JSON.stringify({ name: "fixture", scripts: { test: "node -e 'process.exit(0)'" } }),
+        "utf8"
+      );
+
+      execFileSync("node", [cliPath, "init", "--workflows"], { cwd: repoDir, stdio: "pipe" });
+      assert.ok(existsSync(join(repoDir, ".specify/gates.yml")));
+      assert.ok(existsSync(join(repoDir, ".specify/memory/constitution.md")));
+      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-lease.yml")));
+      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-verify.yml")));
+      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-label.yml")));
+
+      writeFileSync(join(repoDir, "src/lib.ts"), "export const v = 1;\n", "utf8");
+      execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "base"], { cwd: repoDir, stdio: "pipe" });
+      const baseSha = execFileSync("git", ["rev-parse", "HEAD"], {
+        cwd: repoDir,
+        encoding: "utf8",
+      }).trim();
+
+      writeFileSync(join(repoDir, "src/lib.ts"), "export const v = 2;\n", "utf8");
+      writeFileSync(join(repoDir, "tests/lib.test.ts"), "export const ok = true;\n", "utf8");
+      execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "feature"], { cwd: repoDir, stdio: "pipe" });
+
+      const jsonOut = execFileSync(
+        "node",
+        [cliPath, "verify", "--base", baseSha, "--trust-base-config", "--json"],
+        { cwd: repoDir, encoding: "utf8" }
+      );
+      const report = JSON.parse(jsonOut) as GateReport;
+      assert.equal(report.passed, true);
+      assert.equal(report.files_changed, 2);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+});

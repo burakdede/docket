@@ -48,7 +48,6 @@ describe("CLI core commands", () => {
   });
 
   it("executes verify and clean via built CLI", () => {
-    execFileSync("npm", ["run", "build"], { stdio: "pipe" });
     const dir = mkdtempSync(join(tmpdir(), "docket-cli-verify-"));
     const docketHome = join(dir, "docket-home");
     const repoDir = join(dir, "repo");

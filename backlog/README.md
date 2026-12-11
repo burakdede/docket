@@ -42,22 +42,22 @@ flowchart TD
 
 | ID | Title | Phase / Epic | Depends On | Spec Ref | Status | File |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **T-001** | Initialize Package Manifest, TypeScript Config & Repository Layout | Phase 0: Foundation | — | §2, §5, §5.1–5.2 | `todo` | [T-001-package-and-tsconfig.md](./tasks/T-001-package-and-tsconfig.md) |
-| **T-002** | Verify Build & Test Toolchain Baseline | Phase 0: Foundation | `T-001` | §2, §5.1 | `todo` | [T-002-toolchain-baseline.md](./tasks/T-002-toolchain-baseline.md) |
-| **T-003** | Implement Gate Config Zod Schema & Base-Ref Loader | Phase 1: Gate Engine (Epic 1 / 1.1) | `T-002` | §4.1, §6.1, §8 | `todo` | [T-003-gate-schema-loader.md](./tasks/T-003-gate-schema-loader.md) |
-| **T-004** | Implement Hardened Git Diff Inspector & Policy Evaluator | Phase 1: Gate Engine (Epic 1 / 1.2) | `T-003` | §3 (#7), §6.2, §8 | `todo` | [T-004-diff-inspector-policy.md](./tasks/T-004-diff-inspector-policy.md) |
-| **T-005** | Implement Sequential Verification Runner & GateReport Generator | Phase 1: Gate Engine (Epic 1 / 1.3) | `T-004` | §6.3, §8 | `todo` | [T-005-verification-runner.md](./tasks/T-005-verification-runner.md) |
-| **T-006** | Create Canonical `gates.yml` & Constitution Templates | Phase 2: Governance Pipeline (Epic 2) | `T-003` | §4.1, §5, §6.7 | `todo` | [T-006-gates-constitution-templates.md](./tasks/T-006-gates-constitution-templates.md) |
-| **T-007** | Implement Atomic Issue Lease Workflow Template (`docket-lease.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.1) | `T-006` | §3 (#1), §4.2, §7.1, §8 | `todo` | [T-007-workflow-lease-template.md](./tasks/T-007-workflow-lease-template.md) |
-| **T-008** | Implement Fork-Safe Verification Workflow Template (`docket-verify.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.2) | `T-006` | §3 (#2, #4, #8), §7.2, §8 | `todo` | [T-008-workflow-verify-template.md](./tasks/T-008-workflow-verify-template.md) |
-| **T-009** | Implement Trusted Governance & Drive-By Enforcer Template (`docket-label.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.2) | `T-007`, `T-008` | §3 (#1–7), §7.3, §8 | `todo` | [T-009-workflow-label-template.md](./tasks/T-009-workflow-label-template.md) |
-| **T-010** | Add Workflow Validation & Governance Logic Tests | Phase 2: Governance Pipeline (Epic 2) | `T-007`, `T-008`, `T-009` | §7.1–7.3, §8 | `todo` | [T-010-workflow-validation-tests.md](./tasks/T-010-workflow-validation-tests.md) |
-| **T-011** | Implement Bot-Verified GitHub Lease Client | Phase 3: Workspace & Agent (Epic 3 / 3.1) | `T-002` | §3 (#1), §4.2, §6.4, §8 | `todo` | [T-011-github-lease-client.md](./tasks/T-011-github-lease-client.md) |
-| **T-012** | Implement Bare Mirror, Worktree & Disclosure Trailer Manager | Phase 3: Workspace & Agent (Epic 3 / 3.2) | `T-005` | §1 (#4), §6.5, §8 | `todo` | [T-012-git-worktree-manager.md](./tasks/T-012-git-worktree-manager.md) |
-| **T-013** | Implement Prompt Compiler & Sandboxed Agent Runner | Phase 3: Workspace & Agent (Epic 3 / 3.3) | `T-003` | §3 (#9), §6.6, §8 | `todo` | [T-013-agent-prompt-and-runner.md](./tasks/T-013-agent-prompt-and-runner.md) |
-| **T-014** | Implement `doctor`, `init`, `verify`, and `clean` CLI Commands | Phase 4: CLI & E2E (Epic 1 & 3) | `T-005`, `T-006`, `T-012` | §6.7, §8 | `todo` | [T-014-cli-core-commands.md](./tasks/T-014-cli-core-commands.md) |
-| **T-015** | Implement `grab` and `release` CLI Commands with 2x Retry & `[y/N]` Checkpoint | Phase 4: CLI & E2E (Epic 3 / 3.3) | `T-011`, `T-012`, `T-013`, `T-014` | §1 (#4), §3, §6.7, §8 | `todo` | [T-015-cli-grab-and-release.md](./tasks/T-015-cli-grab-and-release.md) |
-| **T-016** | End-to-End Build, Package & Smoke Verification | Phase 4: CLI & E2E | `T-010`, `T-015` | §2, §5, §6.7, §8 | `todo` | [T-016-e2e-build-and-smoke.md](./tasks/T-016-e2e-build-and-smoke.md) |
+| **T-001** | Initialize Package Manifest, TypeScript Config & Repository Layout | Phase 0: Foundation | — | §2, §5, §5.1–5.2 | `done` | [T-001-package-and-tsconfig.md](./tasks/T-001-package-and-tsconfig.md) |
+| **T-002** | Verify Build & Test Toolchain Baseline | Phase 0: Foundation | `T-001` | §2, §5.1 | `done` | [T-002-toolchain-baseline.md](./tasks/T-002-toolchain-baseline.md) |
+| **T-003** | Implement Gate Config Zod Schema & Base-Ref Loader | Phase 1: Gate Engine (Epic 1 / 1.1) | `T-002` | §4.1, §6.1, §8 | `done` | [T-003-gate-schema-loader.md](./tasks/T-003-gate-schema-loader.md) |
+| **T-004** | Implement Hardened Git Diff Inspector & Policy Evaluator | Phase 1: Gate Engine (Epic 1 / 1.2) | `T-003` | §3 (#7), §6.2, §8 | `done` | [T-004-diff-inspector-policy.md](./tasks/T-004-diff-inspector-policy.md) |
+| **T-005** | Implement Sequential Verification Runner & GateReport Generator | Phase 1: Gate Engine (Epic 1 / 1.3) | `T-004` | §6.3, §8 | `done` | [T-005-verification-runner.md](./tasks/T-005-verification-runner.md) |
+| **T-006** | Create Canonical `gates.yml` & Constitution Templates | Phase 2: Governance Pipeline (Epic 2) | `T-003` | §4.1, §5, §6.7 | `done` | [T-006-gates-constitution-templates.md](./tasks/T-006-gates-constitution-templates.md) |
+| **T-007** | Implement Atomic Issue Lease Workflow Template (`docket-lease.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.1) | `T-006` | §3 (#1), §4.2, §7.1, §8 | `done` | [T-007-workflow-lease-template.md](./tasks/T-007-workflow-lease-template.md) |
+| **T-008** | Implement Fork-Safe Verification Workflow Template (`docket-verify.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.2) | `T-006` | §3 (#2, #4, #8), §7.2, §8 | `done` | [T-008-workflow-verify-template.md](./tasks/T-008-workflow-verify-template.md) |
+| **T-009** | Implement Trusted Governance & Drive-By Enforcer Template (`docket-label.yml`) | Phase 2: Governance Pipeline (Epic 2 / 2.2) | `T-007`, `T-008` | §3 (#1–7), §7.3, §8 | `done` | [T-009-workflow-label-template.md](./tasks/T-009-workflow-label-template.md) |
+| **T-010** | Add Workflow Validation & Governance Logic Tests | Phase 2: Governance Pipeline (Epic 2) | `T-007`, `T-008`, `T-009` | §7.1–7.3, §8 | `done` | [T-010-workflow-validation-tests.md](./tasks/T-010-workflow-validation-tests.md) |
+| **T-011** | Implement Bot-Verified GitHub Lease Client | Phase 3: Workspace & Agent (Epic 3 / 3.1) | `T-002` | §3 (#1), §4.2, §6.4, §8 | `done` | [T-011-github-lease-client.md](./tasks/T-011-github-lease-client.md) |
+| **T-012** | Implement Bare Mirror, Worktree & Disclosure Trailer Manager | Phase 3: Workspace & Agent (Epic 3 / 3.2) | `T-005` | §1 (#4), §6.5, §8 | `done` | [T-012-git-worktree-manager.md](./tasks/T-012-git-worktree-manager.md) |
+| **T-013** | Implement Prompt Compiler & Sandboxed Agent Runner | Phase 3: Workspace & Agent (Epic 3 / 3.3) | `T-003` | §3 (#9), §6.6, §8 | `done` | [T-013-agent-prompt-and-runner.md](./tasks/T-013-agent-prompt-and-runner.md) |
+| **T-014** | Implement `doctor`, `init`, `verify`, and `clean` CLI Commands | Phase 4: CLI & E2E (Epic 1 & 3) | `T-005`, `T-006`, `T-012` | §6.7, §8 | `done` | [T-014-cli-core-commands.md](./tasks/T-014-cli-core-commands.md) |
+| **T-015** | Implement `grab` and `release` CLI Commands with 2x Retry & `[y/N]` Checkpoint | Phase 4: CLI & E2E (Epic 3 / 3.3) | `T-011`, `T-012`, `T-013`, `T-014` | §1 (#4), §3, §6.7, §8 | `done` | [T-015-cli-grab-and-release.md](./tasks/T-015-cli-grab-and-release.md) |
+| **T-016** | End-to-End Build, Package & Smoke Verification | Phase 4: CLI & E2E | `T-010`, `T-015` | §2, §5, §6.7, §8 | `done` | [T-016-e2e-build-and-smoke.md](./tasks/T-016-e2e-build-and-smoke.md) |
 
 ## How to Execute This Backlog
 
