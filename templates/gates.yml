@@ -1,0 +1,41 @@
+version: 1
+
+lease:
+  duration_minutes: 120              # Exclusive lock duration (min: 15, max: 480)
+  enforce_on_labeled_issues: true    # Require active lease for PRs closing `agent-ready` issues
+  auto_close_unleased_prs: false     # If true, CI closes unleased drive-by PRs on `agent-ready` issues
+
+disclosure:
+  append_trailer: true               # Appends `Assisted-by: <agent> via docket` to commit & PR body
+
+setup:
+  install_command: "npm ci --ignore-scripts"
+
+verification:
+  commands:                          # Executed sequentially; all must exit 0
+    - "npm run typecheck"
+    - "npm test"
+  require_tests_modified: true       # At least one changed file must match test_patterns
+  test_patterns:
+    - "**/*.test.*"
+    - "**/*.spec.*"
+    - "tests/**"
+    - "__tests__/**"
+
+constraints:
+  max_files_changed: 8               # Hard cap on modified/added/deleted files
+  max_lines_added: 300               # Hard cap on added lines
+  max_bytes_added: 32768             # Hard cap on added bytes (blocks minified blobs)
+  allow_binary_files: false          # Blocks binary assets
+  allow_symlinks: false              # Blocks symlink traversal (mode 120000)
+  allow_submodules: false            # Blocks git submodules (mode 160000)
+  allowed_paths:                     # Every changed file must match >= 1 glob
+    - "src/**"
+    - "tests/**"
+  forbidden_paths:                   # Evaluated before allowed_paths; always denied
+    - ".github/**"
+    - ".specify/**"
+    - "package.json"
+    - "package-lock.json"
+    - "pnpm-lock.yaml"
+    - "yarn.lock"

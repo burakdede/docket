@@ -1,6 +1,6 @@
 # T-006: Create Canonical `gates.yml` & Constitution Templates
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 2: GitHub Actions Governance Pipeline (Epic 2)
 - **Depends On:** `T-003`
 - **Unblocks:** `T-007`, `T-008`, `T-014`
