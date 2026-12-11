@@ -18,8 +18,12 @@ You need:
 ## 2. Claim & Implement an `agent-ready` Issue
 
 ```bash
-npx docket grab https://github.com/owner/repo/issues/42 --agent claude
+npx docket grab owner/repo#42 --agent claude
+# Or inside a cloned repo:
+npx docket grab #42 --agent claude
 ```
+
+Full GitHub issue URLs (`https://github.com/owner/repo/issues/42`) are also supported.
 
 What happens locally:
 1. **Fast-fail pre-check:** Aborts immediately if the issue is not `agent-ready` or is already leased by someone else.
@@ -34,7 +38,7 @@ What happens locally:
 If you decide not to submit a PR (or decline the `[y/N]` prompt), release the lease so others can claim the issue:
 
 ```bash
-npx docket release https://github.com/owner/repo/issues/42
+npx docket release owner/repo#42
 ```
 
 To clear all cached local worktrees:

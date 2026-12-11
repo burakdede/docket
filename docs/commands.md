@@ -35,8 +35,10 @@ Evaluates diff policies ([`src/gate/diff.ts`](../src/gate/diff.ts)) and sequenti
 ## `docket grab`
 
 ```bash
-docket grab <issueUrl> [--agent claude|codex] [--max-turns <n>] [-y, --yes]
+docket grab <issue> [--agent claude|codex] [--max-turns <n>] [-y, --yes]
 ```
+
+`<issue>` accepts `owner/repo#42`, `#42` (auto-resolved from local `upstream`/`origin` git remote), or a full GitHub issue URL.
 
 1. Fast-fail checks issue labels (`agent-ready`) and bot-verified lease state (`user.id === 41898282`).
 2. Posts `/claim` and polls with stepped backoff until `github-actions[bot]` confirms the lease.
@@ -47,10 +49,10 @@ docket grab <issueUrl> [--agent claude|codex] [--max-turns <n>] [-y, --yes]
 ## `docket release`
 
 ```bash
-docket release <issueUrl>
+docket release <issue>
 ```
 
-Posts `/release` on the issue and removes its local worktree.
+Accepts `owner/repo#42`, `#42`, or a full GitHub issue URL. Posts `/release` on the issue and removes its local worktree.
 
 ## `docket clean`
 
