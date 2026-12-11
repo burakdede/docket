@@ -4,3 +4,4 @@ dist/
 .docket/
 *.tsbuildinfo
 .DS_Store
+docket_v1_0_technical_architecture_implementation_specification.md
