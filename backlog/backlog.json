@@ -139,7 +139,7 @@
       "title": "Implement Prompt Compiler & Sandboxed Agent Runner",
       "phase": "Phase 3: Local Workspace & Agent Runner",
       "epic": "Epic 3 / Story 3.3",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-003"],
       "spec_sections": ["§3 (Invariant 9)", "§6.6", "§8"],
       "files": ["src/agent/adapters.ts", "tests/agent/adapters.test.ts"],

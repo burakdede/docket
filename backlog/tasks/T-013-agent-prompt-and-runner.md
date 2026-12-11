@@ -1,6 +1,6 @@
 # T-013: Implement Prompt Compiler & Sandboxed Agent Runner
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 3: Local Workspace & Agent Runner (Epic 3 / Story 3.3)
 - **Depends On:** `T-003`
 - **Unblocks:** `T-015`
