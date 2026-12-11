@@ -103,6 +103,6 @@ describe("CLI core commands", () => {
 
   it("exposes expected commands on commander program", () => {
     const names = createProgram().commands.map((c) => c.name());
-    assert.deepEqual(names, ["doctor", "init", "verify", "clean", "completion"]);
+    assert.deepEqual(names, ["doctor", "init", "verify", "clean", "completion", "grab", "release"]);
   });
 });

@@ -161,7 +161,7 @@
       "title": "Implement grab and release CLI Commands with 2x Retry & [y/N] Checkpoint",
       "phase": "Phase 4: CLI Integration & E2E",
       "epic": "Epic 3 / Story 3.3",
-      "status": "todo",
+      "status": "done",
       "depends_on": ["T-011", "T-012", "T-013", "T-014"],
       "spec_sections": ["§1 (Invariant 4)", "§3 (Plane 1)", "§6.7", "§8"],
       "files": ["src/cli.ts", "tests/cli/grab-release.test.ts"],

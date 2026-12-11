@@ -1,6 +1,6 @@
 # T-015: Implement `grab` and `release` CLI Commands with 2x Retry & `[y/N]` Checkpoint
 
-- **Status:** `todo`
+- **Status:** `done`
 - **Phase:** Phase 4: CLI Integration & E2E (Epic 3 / Story 3.3)
 - **Depends On:** `T-011`, `T-012`, `T-013`, `T-014`
 - **Unblocks:** `T-016`

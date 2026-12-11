@@ -2,12 +2,29 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { stdin as input, stdout as output } from "node:process";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
-import { runAllGates } from "./gate/runner.js";
-import { cleanAllWorktrees } from "./git/worktree.js";
+import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
+import { runAllGates, type GateReport } from "./gate/runner.js";
+import { loadGateConfig } from "./gate/schema.js";
+import {
+  cleanAllWorktrees,
+  commitPushAndCreatePr,
+  getDiffSummaryForReview,
+  prepareIssueWorktree,
+  removeIssueWorktree,
+} from "./git/worktree.js";
+import {
+  acquireLease,
+  getAuthenticatedUser,
+  getDefaultBranch,
+  parseIssueUrl,
+  postReleaseComment,
+} from "./github/lease.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
-import { failLine, formatBytes, okLine, ui } from "./ui/terminal.js";
+import { failLine, formatBytes, okLine, ui, withSpinner } from "./ui/terminal.js";
 
 function resolveTemplatesDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -248,7 +265,213 @@ Examples:
       process.stdout.write(generateCompletionScript(shell as SupportedShell));
     });
 
+  program
+    .command("grab <issueUrl>")
+    .description("Lease an agent-ready issue, execute local agent, verify gates, and open PR")
+    .option("--agent <name>", "Local coding agent CLI (claude | codex)", "claude")
+    .option("--max-turns <n>", "Max agent reasoning turns per attempt", "25")
+    .option("-y, --yes", "Skip interactive diff confirmation prompt before creating PR", false)
+    .action(async (issueUrl: string, opts: { agent: string; maxTurns: string; yes?: boolean }) => {
+      await executeGrab(issueUrl, opts);
+    });
+
+  program
+    .command("release <issueUrl>")
+    .description("Release an active issue lease and clean up local worktree")
+    .action((issueUrl: string) => {
+      executeRelease(issueUrl);
+    });
+
   return program;
+}
+
+export interface GrabDeps {
+  parseIssueUrl: typeof parseIssueUrl;
+  getAuthenticatedUser: typeof getAuthenticatedUser;
+  getDefaultBranch: typeof getDefaultBranch;
+  acquireLease: typeof acquireLease;
+  prepareIssueWorktree: typeof prepareIssueWorktree;
+  loadGateConfig: typeof loadGateConfig;
+  installDeps: (cmd: string, cwd: string) => void;
+  compileTaskPrompt: typeof compileTaskPrompt;
+  runAgent: typeof runAgent;
+  stageUntracked: (worktreePath: string) => void;
+  runAllGates: typeof runAllGates;
+  getDiffSummaryForReview: typeof getDiffSummaryForReview;
+  confirmDiff: (promptText: string) => Promise<boolean>;
+  commitPushAndCreatePr: typeof commitPushAndCreatePr;
+}
+
+const defaultGrabDeps: GrabDeps = {
+  parseIssueUrl,
+  getAuthenticatedUser,
+  getDefaultBranch,
+  acquireLease,
+  prepareIssueWorktree,
+  loadGateConfig,
+  installDeps(cmd, cwd) {
+    spawnSync(cmd, {
+      cwd,
+      shell: true,
+      stdio: "inherit",
+      env: { ...process.env, CI: "true" },
+    });
+  },
+  compileTaskPrompt,
+  runAgent,
+  stageUntracked(worktreePath) {
+    execFileSync("git", ["-C", worktreePath, "add", "-N", "."], { stdio: "pipe" });
+  },
+  runAllGates,
+  getDiffSummaryForReview,
+  async confirmDiff(promptText) {
+    const rl = createInterface({ input, output });
+    try {
+      const answer = await rl.question(promptText);
+      return answer.trim().toLowerCase() === "y";
+    } finally {
+      rl.close();
+    }
+  },
+  commitPushAndCreatePr,
+};
+
+/**
+ * Executes the full `docket grab` workflow: lease acquisition, worktree isolation,
+ * 3-attempt (initial + 2x self-correction) agent execution, human `[y/N]` checkpoint, and PR creation.
+ */
+export async function executeGrab(
+  issueUrl: string,
+  opts: { agent: string; maxTurns: string; yes?: boolean },
+  deps: GrabDeps = defaultGrabDeps
+): Promise<{ status: "submitted" | "aborted" | "exhausted"; prUrl?: string; report?: GateReport }> {
+  const agent = opts.agent as SupportedAgent;
+  if (agent !== "claude" && agent !== "codex") {
+    throw new Error(`Unsupported agent: ${opts.agent}. Use 'claude' or 'codex'.`);
+  }
+
+  const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
+  const actor = deps.getAuthenticatedUser();
+  const defaultBranch = deps.getDefaultBranch(owner, repo);
+
+  const { title, body, lease } = await withSpinner(
+    `Acquiring lease on ${owner}/${repo}#${issueNumber} as @${actor}...`,
+    () => deps.acquireLease(owner, repo, issueNumber, actor)
+  );
+  okLine(`Lease active until ${lease.expires_at}`);
+
+  const { worktreePath, branchName } = await withSpinner(
+    `Preparing isolated git worktree off ${defaultBranch}...`,
+    async () =>
+      deps.prepareIssueWorktree({
+        owner,
+        repo,
+        defaultBranch,
+        issueNumber,
+        contributorLogin: actor,
+      })
+  );
+
+  const baseRef = `upstream/${defaultBranch}`;
+  const config = deps.loadGateConfig({ fromGitRef: baseRef, cwd: worktreePath });
+
+  deps.installDeps(config.setup.install_command, worktreePath);
+
+  let retryFeedback: string | undefined;
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    console.log(ui.cyan(`\nRunning ${agent} (attempt ${attempt}/${maxAttempts})...`));
+    const taskPath = deps.compileTaskPrompt({
+      worktreePath,
+      baseRef,
+      issueNumber,
+      issueTitle: title,
+      issueBody: body,
+      config,
+      retryFeedback,
+    });
+
+    deps.runAgent({
+      agent,
+      worktreePath,
+      taskPath,
+      maxTurns: Number.parseInt(opts.maxTurns, 10),
+    });
+
+    deps.stageUntracked(worktreePath);
+
+    const report = deps.runAllGates({
+      baseRef,
+      trustBaseConfig: true,
+      cwd: worktreePath,
+    });
+
+    if (report.passed) {
+      const diffSummary = deps.getDiffSummaryForReview(worktreePath, baseRef);
+      console.log(ui.green("\nAll local gates passed. Diff summary:\n"));
+      console.log(diffSummary);
+      console.log(ui.dim(`\nWorktree path: ${worktreePath}`));
+
+      if (!opts.yes) {
+        const confirmed = await deps.confirmDiff(
+          "\nHave you reviewed the diff and want to open this PR? [y/N]: "
+        );
+        if (!confirmed) {
+          console.log("PR creation aborted. Worktree preserved for inspection.");
+          console.log(ui.dim(`Run 'docket release ${issueUrl}' if you do not intend to submit.`));
+          return { status: "aborted", report };
+        }
+      }
+
+      console.log("Pushing branch and creating pull request...");
+      const prUrl = deps.commitPushAndCreatePr({
+        worktreePath,
+        owner,
+        repo,
+        defaultBranch,
+        contributorLogin: actor,
+        branchName,
+        issueNumber,
+        issueTitle: title,
+        agentName: agent,
+        appendTrailer: config.disclosure.append_trailer,
+        report,
+      });
+      okLine(`Pull request created: ${prUrl}`);
+      return { status: "submitted", prUrl, report };
+    }
+
+    retryFeedback = report.violations.map((v) => `[${v.rule}] ${v.message}`).join("\n\n");
+    console.error(ui.yellow(`Attempt ${attempt} failed gates:\n${retryFeedback}`));
+  }
+
+  console.error(
+    ui.red(`\nExhausted ${maxAttempts} attempts without passing gates. PR creation blocked.`)
+  );
+  console.error(`Worktree preserved at: ${worktreePath}`);
+  console.error(`Fix manually and push, or run: docket release ${issueUrl}`);
+  if (deps === defaultGrabDeps) {
+    process.exit(1);
+  }
+  return { status: "exhausted" };
+}
+
+/**
+ * Releases an active issue lease on GitHub and removes the local worktree.
+ */
+export function executeRelease(
+  issueUrl: string,
+  deps: {
+    parseIssueUrl: typeof parseIssueUrl;
+    postReleaseComment: typeof postReleaseComment;
+    removeIssueWorktree: typeof removeIssueWorktree;
+  } = { parseIssueUrl, postReleaseComment, removeIssueWorktree }
+): void {
+  const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
+  deps.postReleaseComment(owner, repo, issueNumber);
+  deps.removeIssueWorktree(owner, repo, issueNumber);
+  okLine(`Released lease and cleaned worktree for ${owner}/${repo}#${issueNumber}.`);
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
