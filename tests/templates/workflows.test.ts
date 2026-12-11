@@ -66,7 +66,8 @@ describe("GitHub Actions workflow & config templates", () => {
     assert.equal(setupNode?.with?.["node-version"], "24");
 
     assert.match(raw, /protectedManifests/);
-    assert.match(raw, /git show \$\{baseRef\}:.specify\/gates\.yml/);
+    assert.match(raw, /BASE_REF: \$\{\{ github\.base_ref \}\}/);
+    assert.match(raw, /execFileSync\("git", \["show", `\$\{baseRef\}:.specify\/gates\.yml`\]/);
     assert.match(raw, /test-receipt\.json/);
   });
 

@@ -18,11 +18,13 @@ jobs:
         with:
           node-version: "24"
       - name: Guard manifests and execute base-branch gates.yml commands
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           node -e '
-            const { execSync } = require("child_process");
-            const baseRef = "origin/${{ github.base_ref }}";
-            const changed = execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: "utf8" })
+            const { execFileSync, execSync } = require("child_process");
+            const baseRef = "origin/" + process.env.BASE_REF;
+            const changed = execFileSync("git", ["diff", "--name-only", `${baseRef}...HEAD`], { encoding: "utf8" })
               .trim()
               .split("\n")
               .filter(Boolean);
@@ -43,7 +45,7 @@ jobs:
               }
             }
 
-            const baseGates = execSync(`git show ${baseRef}:.specify/gates.yml`, { encoding: "utf8" });
+            const baseGates = execFileSync("git", ["show", `${baseRef}:.specify/gates.yml`], { encoding: "utf8" });
             const installMatch = baseGates.match(/install_command:\s*["'\'']?(.+?)["'\'']?\s*$/m);
             const installCmd = installMatch ? installMatch[1] : "npm ci --ignore-scripts";
             console.log("Install:", installCmd);
