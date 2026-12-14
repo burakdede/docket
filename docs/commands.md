@@ -84,3 +84,15 @@ docket completion zsh >> ~/.zshrc
 docket completion bash >> ~/.bashrc
 docket completion fish > ~/.config/fish/completions/docket.fish
 ```
+
+## `docket inspect` and `docket list`
+
+Use an authenticated GitHub CLI. Both commands read directly from GitHub.
+
+```sh
+docket list owner/repo --state available
+docket inspect owner/repo#42 --json
+docket inspect owner/repo#42 --format markdown
+```
+
+List reads issues with Docket status labels. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.

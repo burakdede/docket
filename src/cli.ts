@@ -7,6 +7,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
+import { registerReads } from "./github/commands.js";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
 import { runAllGates, type GateReport } from "./gate/runner.js";
 import { loadGateConfig } from "./gate/schema.js";
@@ -432,6 +433,7 @@ Examples:
       executeRelease(issue);
     });
 
+  registerReads(program);
   return program;
 }
 
