@@ -1,31 +1,19 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
+import { installWorkflows } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
-import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
-import { runAllGates, type GateReport } from "./gate/runner.js";
-import { loadGateConfig } from "./gate/schema.js";
-import {
-  cleanAllWorktrees,
-  commitPushAndCreatePr,
-  getDiffSummaryForReview,
-  prepareIssueWorktree,
-} from "./git/worktree.js";
-import {
-  acquireLease,
-  getAuthenticatedUser,
-  getDefaultBranch,
-  parseIssueUrl,
-  postReleaseComment,
-} from "./github/lease.js";
+import { executeWork } from "./github/work.js";
+import { runAllGates } from "./gate/runner.js";
+import { cleanAllWorktrees } from "./git/worktree.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
-import { failLine, formatDiffStat, okLine, ui, withSpinner } from "./ui/terminal.js";
+import { failLine, okLine, ui } from "./ui/terminal.js";
 
 function resolveTemplatesDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -41,7 +29,8 @@ function resolveTemplatesDir(): string {
 
 export interface InitOptions {
   cwd?: string;
-  workflows?: boolean;
+  dryRun?: boolean;
+  local?: boolean;
   installCmd?: string;
   verifyCmds?: string[];
   durationMinutes?: number;
@@ -86,25 +75,20 @@ export function detectEcosystem(cwd: string = process.cwd()): {
   return { installCmd, verifyCmds, allowedPaths };
 }
 
-/**
- * Detects repository ecosystem and scaffolds `.specify/gates.yml`,
- * `.specify/memory/constitution.md`, and optionally `.github/workflows/docket-*.yml`.
- */
-export function initRepository(options: InitOptions = {}): {
-  installCmd: string;
-  verifyCmds: string[];
-  copiedWorkflows: string[];
-} {
+export function initRepository(options: InitOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
+  const local = join(cwd, ".specify");
+  const stat = lstatSync(local, { throwIfNoEntry: false });
+  if (options.local && stat && !stat.isDirectory()) throw new Error("Expected a real .specify directory");
+  const plan = installWorkflows(cwd, resolveTemplatesDir(), !!options.dryRun);
+  if (!options.local || options.dryRun) return plan;
   const detected = detectEcosystem(cwd);
   const installCmd = options.installCmd ?? detected.installCmd;
   const verifyCmds = options.verifyCmds?.length ? options.verifyCmds : detected.verifyCmds;
   const allowedPaths = detected.allowedPaths;
   const durationMinutes = options.durationMinutes ?? 120;
 
-  mkdirSync(join(cwd, ".specify/memory"), { recursive: true });
-  mkdirSync(join(cwd, ".github/workflows"), { recursive: true });
-
+  mkdirSync(local, { recursive: true });
   const gatesYaml = `version: 1
 
 lease:
@@ -121,7 +105,7 @@ setup:
 verification:
   commands:
 ${verifyCmds.map((c) => `    - "${c}"`).join("\n")}
-  require_tests_modified: true
+  require_tests_modified: false
   test_patterns:
     - "**/*.test.*"
     - "**/*.spec.*"
@@ -146,79 +130,9 @@ ${allowedPaths.map((p) => `    - ${p}`).join("\n")}
     - "yarn.lock"
 `;
 
-  writeFileSync(join(cwd, ".specify/gates.yml"), gatesYaml, "utf8");
-
-  const constitutionPath = join(cwd, ".specify/memory/constitution.md");
-  if (!existsSync(constitutionPath)) {
-    writeFileSync(
-      constitutionPath,
-      "# Repository Constitution\n\n- Keep diffs focused strictly on the issue specification.\n- Add unit tests covering normal behavior and edge cases.\n- Do not modify dependency manifests or CI workflows.\n",
-      "utf8"
-    );
-  }
-
-  const copiedWorkflows: string[] = [];
-  if (options.workflows) {
-    const templatesDir = resolveTemplatesDir();
-    for (const file of ["docket-lease.yml", "docket-verify.yml", "docket-label.yml"]) {
-      const src = join(templatesDir, file);
-      if (existsSync(src)) {
-        copyFileSync(src, join(cwd, ".github/workflows", file));
-        copiedWorkflows.push(file);
-      }
-    }
-  }
-
-  return { installCmd, verifyCmds, copiedWorkflows };
-}
-
-/**
- * Interactive TTY prompt flow for `docket init`, confirming ecosystem defaults.
- */
-export async function promptInitOptions(
-  detected: { installCmd: string; verifyCmds: string[] },
-  initialCopyWorkflows: boolean,
-  ask: (q: string) => Promise<string>
-): Promise<InitWizardResult> {
-  let installCmd = detected.installCmd;
-  let verifyCmds = detected.verifyCmds;
-  let durationMinutes = 120;
-  let copyWorkflows = initialCopyWorkflows;
-
-  console.log(ui.bold("docket interactive setup"));
-  const installAns = await ask(`Install command [${installCmd}]: `);
-  if (installAns.trim()) installCmd = installAns.trim();
-
-  const verifyDefault = verifyCmds.join(", ");
-  const verifyAns = await ask(`Verification commands (comma-separated) [${verifyDefault}]: `);
-  if (verifyAns.trim()) {
-    verifyCmds = verifyAns
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  const durAns = await ask(`Lease duration in minutes [${durationMinutes}]: `);
-  if (durAns.trim()) {
-    const parsed = Number.parseInt(durAns.trim(), 10);
-    if (!Number.isNaN(parsed) && parsed >= 15 && parsed <= 480) {
-      durationMinutes = parsed;
-    }
-  }
-
-  if (!copyWorkflows) {
-    const wfAns = await ask("Install GitHub Actions workflows into .github/workflows/? [Y/n]: ");
-    copyWorkflows = wfAns.trim().toLowerCase() !== "n";
-  }
-
-  return { installCmd, verifyCmds, durationMinutes, copyWorkflows };
-}
-
-export interface InitWizardResult {
-  installCmd: string;
-  verifyCmds: string[];
-  durationMinutes: number;
-  copyWorkflows: boolean;
+  const path = join(local, "gates.yml");
+  if (!existsSync(path)) writeFileSync(path, gatesYaml, { flag: "wx" });
+  return { ...plan, installCmd, verifyCmds };
 }
 
 export function createProgram(): Command {
@@ -226,14 +140,14 @@ export function createProgram(): Command {
 
   program
     .name("docket")
-    .description("Spec-first, lease-protected open-source contributions for AI coding agents")
+    .description("Coordinate issue ownership and review evidence on GitHub")
     .version("0.0.1")
     .addHelpText(
       "after",
       `
 Examples:
   $ docket doctor
-  $ docket init --workflows
+  $ docket init --dry-run
   $ docket verify --base origin/main
   $ docket grab owner/repo#42 --agent claude
   $ docket grab #42                          # auto-resolves repo from git remote
@@ -311,47 +225,20 @@ Examples:
 
   program
     .command("init")
-    .description("Scaffold .specify/gates.yml and .specify/memory/constitution.md in current repo")
-    .option("--workflows", "Copy docket GitHub Actions workflow templates into .github/workflows", false)
-    .option("-y, --yes", "Accept detected defaults without interactive prompts", false)
-    .action(async (opts: { workflows?: boolean; yes?: boolean }) => {
-      const detected = detectEcosystem();
-      let initOpts: InitWizardResult = {
-        installCmd: detected.installCmd,
-        verifyCmds: detected.verifyCmds,
-        durationMinutes: 120,
-        copyWorkflows: Boolean(opts.workflows),
-      };
-
-      if (!opts.yes && process.stdin.isTTY && process.stdout.isTTY) {
-        const rl = createInterface({ input, output });
-        try {
-          initOpts = await promptInitOptions(detected, initOpts.copyWorkflows, (q) => rl.question(q));
-        } finally {
-          rl.close();
-        }
-      }
-
-      const result = initRepository({
-        workflows: initOpts.copyWorkflows,
-        installCmd: initOpts.installCmd,
-        verifyCmds: initOpts.verifyCmds,
-        durationMinutes: initOpts.durationMinutes,
-      });
-      okLine("Initialized .specify/gates.yml and .specify/memory/constitution.md");
-      if (result.copiedWorkflows.length > 0) {
-        okLine("Installed .github/workflows/", result.copiedWorkflows.join(", "));
-        console.log(
-          ui.dim(
-            "Next: Create 'agent-ready', 'leased', and 'ready-to-merge' labels on GitHub, customize .specify/gates.yml, and run 'docket verify --base HEAD'."
-          )
-        );
-      } else {
-        console.log(
-          ui.dim(
-            "Next: Run 'docket init --workflows -y' to install GitHub Actions workflows, or 'docket verify --base HEAD' to test local gates."
-          )
-        );
+    .description("Prepare GitHub workflows for review")
+    .option("--workflows", "Deprecated. Workflows are installed by default")
+    .option("--local", "Add optional local checks if absent")
+    .option("--dry-run", "Inventory workflow changes without writing files")
+    .action((opts: InitOptions & { workflows?: boolean }) => {
+      if (opts.workflows) console.error("--workflows is deprecated. Use docket init.");
+      try {
+        const plan = initRepository(opts);
+        if (plan.blocked.length) console.log("Resolve before installation:", plan.blocked.join(", "));
+        console.log(opts.dryRun ? "Would install" : "Installed", plan.copiedWorkflows.join(", ") || "no new workflows");
+        console.log("Review the workflow diff and merge it before commenting /docket open on one issue.");
+      } catch (error) {
+        process.exitCode = 2;
+        console.error((error as Error).message);
       }
     });
 
@@ -398,7 +285,7 @@ Examples:
           process.exitCode = 6;
           return false;
         }
-        return defaultGrabDeps.confirmDiff("Remove these workspaces? [y/N]: ");
+        return confirmDiff("Remove these workspaces? [y/N]: ");
       });
       console.log(count ? `Removed ${count} workspace(s).` : "No safe workspaces selected for removal.");
     });
@@ -415,237 +302,38 @@ Examples:
       process.stdout.write(generateCompletionScript(shell as SupportedShell));
     });
 
-  program
-    .command("grab <issue>")
-    .description("Lease an agent-ready issue (owner/repo#42, #42, or URL), run agent, verify, and open PR")
-    .option("--trust-project", "Allow local project and agent execution for this run")
-    .option("--agent <name>", "Local coding agent CLI (claude | codex)", "claude")
-    .option("--max-turns <n>", "Max agent reasoning turns per attempt", "25")
-    .option("-y, --yes", "Skip interactive diff confirmation prompt before creating PR", false)
-    .action(async (issue: string, opts: { trustProject?: boolean; agent: string; maxTurns: string; yes?: boolean }) => {
-      await executeGrab(issue, opts);
+  for (const name of ["grab", "release"]) {
+    const command = program.command(name + " <issue>").option("--json", "Write one result");
+    if (name === "grab") {
+      command.description("Check ownership and prepare a local workspace")
+        .option("--agent <name>", "Run codex or claude locally")
+        .option("--max-turns <n>", "Claude turn limit", "25")
+        .option("--trust-project", "Allow local execution for this run");
+    } else command.description("Release a Docket grant and retain all local files");
+    command.action((issue, opts) => {
+      const result = executeWork(issue, name === "release", opts);
+      process.exitCode = result.code;
+      if (opts.json) console.log(JSON.stringify(result));
+      else {
+        console.log(result.message);
+        if ("agent" in result && "report" in result) console.log(JSON.stringify({ agent: result.agent, verification: result.report }, null, 2));
+      }
     });
-
-  program
-    .command("release <issue>")
-    .description("Release an active issue lease (owner/repo#42, #42, or URL) and keep local files")
-    .action((issue: string) => {
-      executeRelease(issue);
-    });
+  }
 
   registerReads(program);
   return program;
 }
 
-export interface GrabDeps {
-  parseIssueUrl: typeof parseIssueUrl;
-  getAuthenticatedUser: typeof getAuthenticatedUser;
-  getDefaultBranch: typeof getDefaultBranch;
-  acquireLease: typeof acquireLease;
-  prepareIssueWorktree: typeof prepareIssueWorktree;
-  loadGateConfig: typeof loadGateConfig;
-  installDeps: (cmd: string, cwd: string) => void;
-  compileTaskPrompt: typeof compileTaskPrompt;
-  runAgent: typeof runAgent;
-  stageUntracked: (worktreePath: string) => void;
-  runAllGates: (options: Parameters<typeof runAllGates>[0]) => GateReport;
-  getDiffSummaryForReview: typeof getDiffSummaryForReview;
-  confirmDiff: (
-    promptText: string,
-    io?: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream }
-  ) => Promise<boolean>;
-  commitPushAndCreatePr: typeof commitPushAndCreatePr;
-}
-
-export const defaultGrabDeps: GrabDeps = {
-  parseIssueUrl,
-  getAuthenticatedUser,
-  getDefaultBranch,
-  acquireLease,
-  prepareIssueWorktree,
-  loadGateConfig,
-  installDeps(cmd, cwd) {
-    spawnSync(cmd, {
-      cwd,
-      shell: true,
-      stdio: "inherit",
-      env: { ...process.env, CI: "true" },
-    });
-  },
-  compileTaskPrompt,
-  runAgent,
-  stageUntracked(worktreePath) {
-    execFileSync("git", ["-C", worktreePath, "add", "-N", "."], { stdio: "pipe" });
-  },
-  runAllGates,
-  getDiffSummaryForReview,
-  async confirmDiff(promptText, io = { input, output }) {
-    const rl = createInterface({ input: io.input, output: io.output });
-    try {
-      const answer = await rl.question(promptText);
-      return answer.trim().toLowerCase() === "y";
-    } finally {
-      rl.close();
-    }
-  },
-  commitPushAndCreatePr,
-};
-
-/**
- * Executes the full `docket grab` workflow: lease acquisition, worktree isolation,
- * 3-attempt (initial + 2x self-correction) agent execution, human `[y/N]` checkpoint, and PR creation.
- */
-export async function executeGrab(
-  issueUrl: string,
-  opts: { trustProject?: boolean; agent: string; maxTurns: string; yes?: boolean },
-  deps: GrabDeps = defaultGrabDeps
-): Promise<{ status: "submitted" | "aborted" | "exhausted"; prUrl?: string; report?: GateReport }> {
-  const agent = opts.agent as SupportedAgent;
-  if (agent !== "claude" && agent !== "codex") {
-    throw new Error(`Unsupported agent: ${opts.agent}. Use 'claude' or 'codex'.`);
+export async function confirmDiff(promptText: string, io: {
+  input: NodeJS.ReadableStream; output: NodeJS.WritableStream;
+} = { input, output }) {
+  const rl = createInterface({ input: io.input, output: io.output });
+  try {
+    return (await rl.question(promptText)).trim().toLowerCase() === "y";
+  } finally {
+    rl.close();
   }
-
-  if (!opts.trustProject) {
-    console.error("Review the project before running grab with --trust-project.");
-    process.exitCode = 6;
-    return { status: "aborted" };
-  }
-
-  const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
-  const actor = deps.getAuthenticatedUser();
-  const defaultBranch = deps.getDefaultBranch(owner, repo);
-
-  const { title, body, lease } = await withSpinner(
-    `Acquiring lease on ${owner}/${repo}#${issueNumber} as @${actor}...`,
-    () => deps.acquireLease(owner, repo, issueNumber, actor)
-  );
-  okLine(`Lease active until ${lease.expires_at}`);
-
-  const { worktreePath, branchName } = await withSpinner(
-    `Preparing isolated git worktree off ${defaultBranch}...`,
-    async () =>
-      deps.prepareIssueWorktree({
-        owner,
-        repo,
-        defaultBranch,
-        issueNumber,
-        contributorLogin: actor,
-      })
-  );
-
-  const baseRef = `upstream/${defaultBranch}`;
-  const config = deps.loadGateConfig({ fromGitRef: baseRef, cwd: worktreePath });
-
-  deps.installDeps(config.setup.install_command, worktreePath);
-
-  let retryFeedback: string | undefined;
-  const maxAttempts = 3;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    console.log(ui.cyan(`\nRunning ${agent} (attempt ${attempt}/${maxAttempts})...`));
-    const taskPath = deps.compileTaskPrompt({
-      worktreePath,
-      baseRef,
-      issueNumber,
-      issueTitle: title,
-      issueBody: body,
-      config,
-      retryFeedback,
-    });
-
-    deps.runAgent({
-      agent,
-      worktreePath,
-      taskPath,
-      maxTurns: Number.parseInt(opts.maxTurns, 10),
-    });
-
-    deps.stageUntracked(worktreePath);
-
-    const report = deps.runAllGates({
-      baseRef,
-      trustBaseConfig: true,
-      trustProject: opts.trustProject,
-      cwd: worktreePath,
-    });
-
-    if (report.passed) {
-      const diffSummary = deps.getDiffSummaryForReview(worktreePath, baseRef);
-      console.log(ui.green("\nAll local gates passed. Diff summary:\n"));
-      console.log(formatDiffStat(diffSummary));
-      console.log(ui.dim(`\nWorktree path: ${worktreePath}`));
-
-      if (!opts.yes) {
-        const confirmed = await deps.confirmDiff(
-          "\nHave you reviewed the diff and want to open this PR? [y/N]: "
-        );
-        if (!confirmed) {
-          console.log("PR creation aborted. Worktree preserved for inspection.");
-          console.log(
-            ui.dim(
-              `Next: Inspect changes at ${worktreePath}, or run 'docket release ${owner}/${repo}#${issueNumber}' to free the issue.`
-            )
-          );
-          return { status: "aborted", report };
-        }
-      }
-
-      console.log("Pushing branch and creating pull request...");
-      const prUrl = deps.commitPushAndCreatePr({
-        worktreePath,
-        owner,
-        repo,
-        defaultBranch,
-        contributorLogin: actor,
-        branchName,
-        issueNumber,
-        issueTitle: title,
-        agentName: agent,
-        appendTrailer: config.disclosure.append_trailer,
-        report,
-      });
-      okLine(`Pull request created: ${prUrl}`);
-      console.log(
-        ui.dim(
-          "Next: Monitor CI checks on your PR, or run 'docket clean' later to prune cached workspaces."
-        )
-      );
-      return { status: "submitted", prUrl, report };
-    }
-
-    retryFeedback = report.violations.map((v) => `[${v.rule}] ${v.message}`).join("\n\n");
-    console.error(ui.yellow(`Attempt ${attempt} failed gates:\n${retryFeedback}`));
-  }
-
-  console.error(
-    ui.red(`\nExhausted ${maxAttempts} attempts without passing gates. PR creation blocked.`)
-  );
-  console.error(`Worktree preserved at: ${worktreePath}`);
-  console.error(
-    `Next: Fix manually at ${worktreePath} and run 'docket verify --base ${baseRef}', or run 'docket release ${owner}/${repo}#${issueNumber}'.`
-  );
-  if (deps === defaultGrabDeps) {
-    process.exit(1);
-  }
-  return { status: "exhausted" };
-}
-
-/**
- * Releases an active issue lease on GitHub and preserves the local worktree.
- */
-export function executeRelease(
-  issueUrl: string,
-  deps: {
-    parseIssueUrl: typeof parseIssueUrl;
-    postReleaseComment: typeof postReleaseComment;
-  } = { parseIssueUrl, postReleaseComment }
-): void {
-  const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
-  deps.postReleaseComment(owner, repo, issueNumber);
-  okLine(`Requested release and kept workspace for ${owner}/${repo}#${issueNumber}.`);
-  console.log(
-    ui.dim("Next: Run 'docket grab <other-issue>' to pick up another issue, or 'docket clean'.")
-  );
 }
 
 const isMain = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);

@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { createProgram, defaultGrabDeps, detectEcosystem, initRepository, promptInitOptions } from "../../src/cli.js";
+import { createProgram, confirmDiff, detectEcosystem, initRepository } from "../../src/cli.js";
 import { GateConfigSchema } from "../../src/gate/schema.js";
 import { generateCompletionScript } from "../../src/ui/completion.js";
 
@@ -53,7 +53,8 @@ describe("CLI core commands", () => {
       const pyDir = join(dir, "py");
       mkdirSync(pyDir, { recursive: true });
       writeFileSync(join(pyDir, "pyproject.toml"), "[project]\nname='demo'\n", "utf8");
-      const pyRes = initRepository({ cwd: pyDir });
+      const pyRes = initRepository({ cwd: pyDir, local: true });
+      assert.ok("installCmd" in pyRes);
       assert.equal(pyRes.installCmd, "pip install -e .[dev]");
       assert.deepEqual(pyRes.verifyCmds, ["pytest"]);
       GateConfigSchema.parse(parseYaml(readFileSync(join(pyDir, ".specify/gates.yml"), "utf8")));
@@ -63,15 +64,16 @@ describe("CLI core commands", () => {
       mkdirSync(join(goDir, ".specify/memory"), { recursive: true });
       writeFileSync(join(goDir, "go.mod"), "module example.com/demo\n", "utf8");
       writeFileSync(join(goDir, ".specify/memory/constitution.md"), "Custom rules.\n", "utf8");
-      const goRes = initRepository({ cwd: goDir, workflows: true });
+      const goRes = initRepository({ cwd: goDir, local: true });
+      assert.ok("installCmd" in goRes);
       assert.equal(goRes.installCmd, "go mod download");
       assert.deepEqual(goRes.verifyCmds, ["go test ./..."]);
-      assert.equal(goRes.copiedWorkflows.length, 3);
+      assert.equal(goRes.copiedWorkflows.length, 2);
       assert.equal(
         readFileSync(join(goDir, ".specify/memory/constitution.md"), "utf8"),
         "Custom rules.\n"
       );
-      assert.ok(existsSync(join(goDir, ".github/workflows/docket-verify.yml")));
+      assert.ok(existsSync(join(goDir, ".github/workflows/docket_signal.yml")));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -103,7 +105,7 @@ describe("CLI core commands", () => {
         JSON.stringify({ name: "demo", scripts: { test: "node -e 'process.exit(0)'" } }),
         "utf8"
       );
-      initRepository({ cwd: repoDir });
+      initRepository({ cwd: repoDir, local: true });
       writeFileSync(join(repoDir, "src/a.ts"), "export const a = 1;\n", "utf8");
       execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "base"], { cwd: repoDir, stdio: "pipe" });
@@ -182,7 +184,7 @@ describe("CLI core commands", () => {
         cwd: repoDir,
         stdio: "pipe",
       });
-      initRepository({ cwd: repoDir });
+      initRepository({ cwd: repoDir, local: true });
       execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "base"], { cwd: repoDir, stdio: "pipe" });
 
@@ -229,7 +231,7 @@ describe("CLI core commands", () => {
       );
 
       process.chdir(dir);
-      await createProgram().parseAsync(["node", "docket", "init", "-y"]);
+      await createProgram().parseAsync(["node", "docket", "init", "--local"]);
       assert.ok(existsSync(join(dir, ".specify/gates.yml")));
 
       writeFileSync(join(dir, "src/x.ts"), "export const x = 1;\n", "utf8");
@@ -251,38 +253,19 @@ describe("CLI core commands", () => {
       await createProgram().parseAsync(["node", "docket", "doctor"]);
       await createProgram().parseAsync(["node", "docket", "completion", "bash"]);
 
-      // Test promptInitOptions interactive wizard logic
-      const answers = ["pnpm install --ignore-scripts", "pnpm test, pnpm lint", "90", "y"];
-      let idx = 0;
-      const wizardRes = await promptInitOptions(
-        { installCmd: "npm ci --ignore-scripts", verifyCmds: ["npm test"] },
-        false,
-        async () => answers[idx++] ?? ""
-      );
-      assert.deepEqual(wizardRes, {
-        installCmd: "pnpm install --ignore-scripts",
-        verifyCmds: ["pnpm test", "pnpm lint"],
-        durationMinutes: 90,
-        copyWorkflows: true,
-      });
-
-      // Test defaultGrabDeps helpers on temp repo
-      writeFileSync(join(dir, "untracked.ts"), "export const u = 1;\n", "utf8");
-      defaultGrabDeps.stageUntracked(dir);
-      defaultGrabDeps.installDeps("node -e 'process.exit(0)'", dir);
+      assert.deepEqual(initRepository({ cwd: dir }).copiedWorkflows, []);
+      assert.equal(existsSync(join(dir, ".specify/memory/constitution.md")), false);
 
       const inStream = new PassThrough();
       const outStream = new PassThrough();
       inStream.end("y\n");
       assert.equal(
-        await defaultGrabDeps.confirmDiff("Proceed? ", { input: inStream, output: outStream }),
+        await confirmDiff("Proceed? ", { input: inStream, output: outStream }),
         true
       );
 
-      await assert.rejects(
-        () => createProgram().parseAsync(["node", "docket", "grab", "acme/widget#42", "--agent", "bad"]),
-        /Unsupported agent/
-      );
+      await createProgram().parseAsync(["node", "docket", "grab", "acme/widget#42", "--agent", "bad"]);
+      assert.equal(process.exitCode, 2);
 
       // Test in-process release with a gh shim and doctor failure when PATH is empty
       const binShim = join(dir, "shim-bin");

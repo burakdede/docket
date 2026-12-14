@@ -1,8 +1,11 @@
 name: Docket
 description: Route GitHub work to its issue queue
 inputs:
+  issue:
+    description: Reconcile this routed issue after acquiring its queue
+    required: false
   token:
-    description: Repository token for GitHub reads
+    description: Repository token with issues write for reconciliation
     required: true
     default: ${{ github.token }}
 outputs:
