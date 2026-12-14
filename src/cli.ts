@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
 import { runAllGates, type GateReport } from "./gate/runner.js";
@@ -239,6 +240,27 @@ Examples:
   $ docket completion zsh >> ~/.zshrc
 `
     );
+
+  program
+    .command("preview <repository>")
+    .description("Inspect recent GitHub PRs without installing Docket")
+    .option("--limit <count>", "Maximum recent PRs", "50")
+    .option("--json", "Print the sample and findings")
+    .action((repository: string, opts: { limit: string; json?: boolean }) => {
+      const limit = Number(opts.limit);
+      if (!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository) || !Number.isSafeInteger(limit) || limit < 1) {
+        process.exitCode = 2;
+        console.error("Expected owner/repo and a positive integer limit.");
+        return;
+      }
+      try {
+        const report = preview(repository, limit);
+        console.log(opts.json ? JSON.stringify(report) : formatPreview(report));
+      } catch {
+        process.exitCode = 5;
+        console.error("Cannot read the public repository. Check gh authentication and retry.");
+      }
+    });
 
   program
     .command("doctor")
