@@ -16,3 +16,5 @@ Reproduce a bug with a failing test. Use a disposable repository for Git behavio
 Keep policy decisions in [core](./src/core/), Git operations in [git](./src/git/) and GitHub calls in [github](./src/github/). Pass arguments as arrays. Review the [trust boundaries](./docs/architecture.md) before changing command execution.
 
 Explain the problem and how you verified the change in your PR. Update the [user guide](./README.md) or relevant reference when behavior changes.
+
+The [Action entry point](./src/action/index.ts) runs without checking out a pull request. After editing it or its dependencies, run `npm run build:action` and commit the regenerated bundle. CI checks the bundle against its source.

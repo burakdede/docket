@@ -1,0 +1,13 @@
+name: Docket
+description: Route GitHub work to its issue queue
+inputs:
+  token:
+    description: Repository token for GitHub reads
+    required: true
+    default: ${{ github.token }}
+outputs:
+  issues:
+    description: JSON array of issue numbers affected by this event
+runs:
+  using: node24
+  main: action/index.mjs
