@@ -14,7 +14,6 @@ import {
   commitPushAndCreatePr,
   getDiffSummaryForReview,
   prepareIssueWorktree,
-  removeIssueWorktree,
 } from "./git/worktree.js";
 import {
   acquireLease,
@@ -372,11 +371,17 @@ Examples:
 
   program
     .command("clean")
-    .description("Remove all local cached worktrees in ~/.docket/workspaces")
-    .action(() => {
-      const count = cleanAllWorktrees();
-      console.log(`Removed ${count} workspace(s).`);
-      console.log(ui.dim("Next: Run 'docket grab owner/repo#42' to start a fresh workspace."));
+    .description("Preview and confirm removal of clean, published workspaces")
+    .action(async () => {
+      const count = await cleanAllWorktrees(async (paths) => {
+        console.log(paths.join("\n"));
+        if (!input.isTTY) {
+          process.exitCode = 6;
+          return false;
+        }
+        return defaultGrabDeps.confirmDiff("Remove these workspaces? [y/N]: ");
+      });
+      console.log(count ? `Removed ${count} workspace(s).` : "No safe workspaces selected for removal.");
     });
 
   program
@@ -403,7 +408,7 @@ Examples:
 
   program
     .command("release <issue>")
-    .description("Release an active issue lease (owner/repo#42, #42, or URL) and clean worktree")
+    .description("Release an active issue lease (owner/repo#42, #42, or URL) and keep local files")
     .action((issue: string) => {
       executeRelease(issue);
     });
@@ -598,20 +603,18 @@ export async function executeGrab(
 }
 
 /**
- * Releases an active issue lease on GitHub and removes the local worktree.
+ * Releases an active issue lease on GitHub and preserves the local worktree.
  */
 export function executeRelease(
   issueUrl: string,
   deps: {
     parseIssueUrl: typeof parseIssueUrl;
     postReleaseComment: typeof postReleaseComment;
-    removeIssueWorktree: typeof removeIssueWorktree;
-  } = { parseIssueUrl, postReleaseComment, removeIssueWorktree }
+  } = { parseIssueUrl, postReleaseComment }
 ): void {
   const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
   deps.postReleaseComment(owner, repo, issueNumber);
-  deps.removeIssueWorktree(owner, repo, issueNumber);
-  okLine(`Released lease and cleaned worktree for ${owner}/${repo}#${issueNumber}.`);
+  okLine(`Requested release and kept workspace for ${owner}/${repo}#${issueNumber}.`);
   console.log(
     ui.dim("Next: Run 'docket grab <other-issue>' to pick up another issue, or 'docket clean'.")
   );

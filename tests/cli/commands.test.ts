@@ -130,7 +130,8 @@ describe("CLI core commands", () => {
         env: { ...process.env, DOCKET_HOME: docketHome },
         encoding: "utf8",
       });
-      assert.match(cleanOut, /Removed 1 workspace\(s\)\./);
+      assert.ok(existsSync(join(docketHome, "workspaces/demo-issue-1")));
+      assert.match(cleanOut, /No safe workspaces/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

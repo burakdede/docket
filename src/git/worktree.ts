@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, realpathSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { GateReport } from "../gate/runner.js";
 
 /**
@@ -69,8 +69,7 @@ export function formatPrBody(params: {
 }
 
 /**
- * Ensures a bare upstream mirror exists, fetches latest refs, ensures the contributor fork
- * exists, and creates a clean `git worktree` branched off `upstream/<defaultBranch>`.
+ * Resume the existing issue branch so repeated preparation never resets local work.
  */
 export function prepareIssueWorktree(params: {
   owner: string;
@@ -107,22 +106,22 @@ export function prepareIssueWorktree(params: {
     { stdio: "pipe" }
   );
 
-  removeIssueWorktree(params.owner, params.repo, params.issueNumber);
+  if (existsSync(worktreePath)) {
+    if (managedMirror(worktreePath) !== realpathSync(mirrorDir) ||
+        workspaceGit(worktreePath, "branch", "--show-current") !== branchName ||
+        workspaceGit(worktreePath, "remote", "get-url", "fork") !== forkUrl) {
+      throw new Error(`Workspace belongs to another checkout or fork: ${worktreePath}`);
+    }
+    return { worktreePath, branchName, forkFullName };
+  }
 
-  execFileSync(
-    "git",
-    [
-      "--git-dir",
-      mirrorDir,
-      "worktree",
-      "add",
-      "-B",
-      branchName,
-      worktreePath,
-      `upstream/${params.defaultBranch}`,
-    ],
-    { stdio: "pipe" }
-  );
+  const existing = execFileSync(
+    "git", ["--git-dir", mirrorDir, "branch", "--list", branchName], { encoding: "utf8" }
+  ).trim();
+  const start = existing
+    ? [worktreePath, branchName]
+    : ["-b", branchName, worktreePath, `upstream/${params.defaultBranch}`];
+  execFileSync("git", ["--git-dir", mirrorDir, "worktree", "add", ...start], { stdio: "pipe" });
 
   const remotes = execFileSync("git", ["-C", worktreePath, "remote"], { encoding: "utf8" })
     .split("\n")
@@ -211,35 +210,45 @@ export function commitPushAndCreatePr(params: {
   ).trim();
 }
 
-/**
- * Removes a single issue's worktree and deletes its workspace directory.
- */
-export function removeIssueWorktree(owner: string, repo: string, issueNumber: number): void {
-  const mirrorDir = join(getDocketHome(), "mirrors", owner, `${repo}.git`);
-  const worktreePath = getWorktreePath(owner, repo, issueNumber);
-
-  if (existsSync(mirrorDir) && existsSync(worktreePath)) {
-    try {
-      execFileSync("git", ["--git-dir", mirrorDir, "worktree", "remove", "--force", worktreePath], {
-        stdio: "pipe",
-      });
-    } catch {
-      // Fall back to filesystem removal below
-    }
-  }
-  rmSync(worktreePath, { recursive: true, force: true });
+function workspaceGit(path: string, ...args: string[]): string {
+  return execFileSync("git", ["-C", path, ...args], { encoding: "utf8", stdio: "pipe" }).trim();
 }
 
-/**
- * Removes all cached worktrees under `~/.docket/workspaces` and returns the count removed.
- */
-export function cleanAllWorktrees(): number {
-  const workspacesDir = join(getDocketHome(), "workspaces");
-  if (!existsSync(workspacesDir)) return 0;
+function managedMirror(path: string): string | undefined {
+  const mirrors = join(getDocketHome(), "mirrors");
+  if (!existsSync(mirrors) || !existsSync(join(path, ".git"))) return;
+  const mirror = realpathSync(workspaceGit(path, "rev-parse", "--path-format=absolute", "--git-common-dir"));
+  if (dirname(dirname(mirror)) !== realpathSync(mirrors)) return;
+  const branch = workspaceGit(path, "branch", "--show-current");
+  const match = /^docket\/issue-(\d+)$/.exec(branch);
+  if (!match) return;
+  const expected = getWorktreePath(basename(dirname(mirror)), basename(mirror, ".git"), Number(match[1]));
+  if (path === expected) return mirror;
+}
 
-  const entries = readdirSync(workspacesDir, { withFileTypes: true }).filter((d) => d.isDirectory());
-  for (const dir of entries) {
-    rmSync(join(workspacesDir, dir.name), { recursive: true, force: true });
+function removableMirror(path: string): string | undefined {
+  const mirror = managedMirror(path);
+  if (!mirror || workspaceGit(path, "status", "--porcelain", "--ignored", "--untracked-files=all")) return;
+  if (!workspaceGit(path, "branch", "-r", "--contains", "HEAD", "--list", "upstream/*", "fork/*")) return;
+  return mirror;
+}
+
+/** Recheck the preview after confirmation because local files can change while the prompt is open. */
+export async function cleanAllWorktrees(confirm: (paths: string[]) => Promise<boolean>): Promise<number> {
+  const root = join(getDocketHome(), "workspaces");
+  if (!existsSync(root)) return 0;
+  const paths = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(root, entry.name))
+    .filter(removableMirror);
+  if (!paths.length || !(await confirm(paths))) return 0;
+
+  let removed = 0;
+  for (const path of paths) {
+    const mirror = removableMirror(path);
+    if (!mirror) continue;
+    execFileSync("git", ["--git-dir", mirror, "worktree", "remove", path], { stdio: "pipe" });
+    removed++;
   }
-  return entries.length;
+  return removed;
 }
