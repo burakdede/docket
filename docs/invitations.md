@@ -44,6 +44,12 @@ A matching draft can hold the slot. Continue the primary PR through feedback. A 
 
 If the primary PR closes without merging, check remaining assignments and open work before inviting another contributor.
 
+## Respond to a review
+
+After addressing feedback, request another review in GitHub. On the primary PR, the author, sponsor or a maintainer can also comment `/docket ready` to signal a response. Existing reviews stay in effect.
+
+A 👀 reaction means Docket saw the command. Check the card for the result before you start work.
+
 ## Agent handoff
 
 The [issue schema](../contracts/issue.schema.json) and [example](../contracts/issue.example.json) describe public facts. Compare the signed-in user’s numeric ID with the current holder. Refresh from GitHub immediately before work.
