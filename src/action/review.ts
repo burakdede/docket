@@ -8,6 +8,10 @@ import { inspectScope } from "../core/scope.js";
 import { api, commentSchema } from "../github/read.js";
 import { cardMetadata, type publisher, type Snapshot } from "./project.js";
 
+function plain(value: string) {
+  return value.replace(/\s+/g, " ").replace(/[\\`*_{}[\]()<>!#|~]/g, "\\$&");
+}
+
 const id = z.int().positive();
 const time = z.iso.datetime();
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
@@ -57,15 +61,20 @@ export function projectReview(
   const comments = z.array(commentSchema).parse(read(`${root}/issues/${pr.number}/comments?per_page=100`, true));
   const { facts, invitation } = snapshot;
   const previous = findCard(comments, facts.issue);
-  const prefix = marker(cardMetadata(snapshot));
+  const metadata = cardMetadata(snapshot);
   if (facts.state === "retired" || pr.state !== "open") {
-    if (previous) publish(pr.number, null, `${prefix}\n\nReview retired for #${facts.issue}.`, comments, facts.issue);
+    if (previous) publish(pr.number, null, `${marker(metadata)}\n\nReview retired for #${facts.issue}.`, comments, facts.issue);
     return;
   }
 
   const data = details.parse(read(path));
   if (data.id !== pr.id || data.state !== "open") throw new Error("PR changed during review");
   const head = data.head.sha;
+  const now = Date.now();
+  const prior = previous?.data;
+  const since = prior?.head_sha === head && prior.contract_hash === metadata.contract_hash &&
+    prior.head_since && Date.parse(prior.head_since) <= now ? prior.head_since : new Date(now).toISOString();
+  const prefix = marker({ ...metadata, head_sha: head, head_since: since });
   const files = data.changed_files > 3000 ? [] : z.array(file).parse(read(`${path}/files?per_page=100`, true));
   const paths = inspectScope(files, data.changed_files, true, facts.scope ? policy.scopes[facts.scope] : undefined);
   const reviews = z.array(review).parse(read(`${path}/reviews?per_page=100`, true));
@@ -89,13 +98,14 @@ export function projectReview(
   } catch {
     attention.push("Choose one evidence section");
   }
-  const now = Date.now();
   const response = reviewQueue({
     managed: true, attention, primary: facts.primary_pr === pr.number,
     draft: data.draft, requestedChanges,
-    authorInactiveMs: now - Date.parse(outstanding.at(-1)?.submitted_at ?? data.created_at),
+    authorInactiveMs: now - comments.reduce((time, comment) =>
+      comment.user.id === pr.authorId ? Math.max(time, Date.parse(comment.created_at)) : time,
+      Date.parse(outstanding.at(-1)?.submitted_at ?? data.created_at)),
     outside: paths.outside ?? [], evidence: !!evidence?.reports.length,
-    checks, waitingMs: now - Date.parse(data.created_at),
+    checks, waitingMs: now - Date.parse(since),
   });
   const reviewed = reviews.at(-1)?.commit_id;
   let comparison;
@@ -115,13 +125,13 @@ export function projectReview(
   const body = [
     prefix,
     `**${response.queue} · #${pr.number} → #${facts.issue} · revision ${facts.revision}**`,
-    `**Goal** · ${facts.goal}`,
-    `**Requested** · ${facts.evidence}`,
+    `**[Goal](https://github.com/${repository}/issues/${facts.issue}#issuecomment-${invitation.sourceId})** · ${plain(facts.goal)}`,
+    `**Requested** · ${plain(facts.evidence)}`,
     `**Observed** · [${count} at ${head.slice(0, 7)}](${url}/files). ${scope}. ${signals.join(", ") || "CI not evaluated by Docket."}`,
-    `**Contributor reports** · ${evidence?.reports.join(" ").slice(0, 1500) || "No observation supplied."}`,
+    `**[Contributor reports](${url})** · ${plain(evidence?.reports.join(" ").slice(0, 1500) ?? "") || "No observation supplied."}`,
     evidence?.limitations.length && "Reproduction has limitations. Review the contributor’s explanation.",
     comparison && `[${comparison.text}](${comparison.url})`,
-    `**Next** · ${response.reasons.join(". ")}`,
+    `**Next** · ${plain(response.reasons.join(". "))}`,
     `**Reviewer decision** · ${invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" ")}`,
   ].filter(Boolean).join("\n\n");
   if (details.parse(read(path)).head.sha !== head) throw new Error("PR head changed during review");
