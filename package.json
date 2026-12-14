@@ -45,7 +45,10 @@
   "tsdown": {
     "fixedExtension": false
   },
-  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/burakdede/docket.git"

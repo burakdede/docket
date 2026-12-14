@@ -1,10 +1,12 @@
-# Release checks
+# Preview verification
+
+The [sandbox](https://github.com/burakdede/docket-demo) exercised one GitHub account. The separate-account drill below remains open. Use the preview on a low-risk issue with human review. Keep existing CI and merge rules. The [pilot](./pilot.md) follows the preview.
 
 Build from a clean checkout with Node.js 24. Follow the [development checks](../CONTRIBUTING.md) and rebuild the Action. Fail the release if the bundle differs from the committed files.
 
 1. Inspect the tarball manifest. Install the tarball in a fresh directory. Confirm the package name, repository URL, executable and version before using registry instructions.
 2. Run `docket init` in a public sandbox. Check that both Action references resolve to the same reviewed commit. Keep the signal unprivileged and review every permission change.
-3. Exercise the [two-account drill](#two-account-drill). Verify [rollback](./rollback.md) before tagging.
+3. Verify [rollback](./rollback.md). Complete the [two-account drill](#two-account-drill) before claiming verified fork support.
 4. Confirm scope ownership, registry availability and a matching version tag. Release CI verifies the package without publishing it.
 
 ## Two-account drill

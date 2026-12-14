@@ -2,7 +2,9 @@
 
 Invite help on a GitHub issue, make ownership visible and put the evidence a reviewer needs beside the diff.
 
-**v0.0.1 is in development.** See a [live review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357).
+**v0.0.1 preview** · [Live review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Verification limits](./docs/release.md)
+
+Start with one public repository. Separate-account fork permissions and live Claude Code support still need verification.
 
 Each repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Docket needs no central service, database or separate account.
 
@@ -35,6 +37,9 @@ The unscoped npm package belongs to another project. Build this checkout with No
 npm ci --ignore-scripts
 npm run build
 node dist/cli.js --version
+npm pack
 ```
+
+Install the generated tarball with `npm install --global ./burakdede-docket-0.0.1.tgz`. Authenticate with `gh auth login` for GitHub operations.
 
 [CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md) · [Trust boundaries](./docs/architecture.md) · [Develop Docket](./CONTRIBUTING.md) · [Pilot guide](./docs/pilot.md) · [Release checks](./docs/release.md) · [MIT license](./LICENSE)
