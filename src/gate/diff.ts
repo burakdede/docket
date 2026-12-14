@@ -3,7 +3,7 @@ import picomatch from "picomatch";
 import type { GateConfig } from "./schema.js";
 
 /**
- * Per-file diff metrics and git mode flags extracted from a base-to-HEAD comparison.
+ * Per-file diff metrics and git mode flags extracted from a base-to-candidate comparison.
  */
 export interface DiffEntry {
   path: string;
@@ -23,63 +23,53 @@ export interface GateViolation {
   message: string;
 }
 
-/**
- * Inspects `baseRef...candidate` without rename detection (`--no-renames`) and collects
- * line counts, UTF-8 added byte counts, binary markers, and file modes (`120000` / `160000`).
- */
+function countAddedBytes(patch: string): number {
+  let total = 0;
+  let inHunk = false;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("@@ ")) inHunk = true;
+    if (inHunk && line.startsWith("+")) total += Buffer.byteLength(line.slice(1));
+  }
+  return total;
+}
+
+/** Compare both sides of a move independently so a rename cannot hide a protected path. */
 export function inspectGitDiff(baseRef: string, cwd?: string, candidate = "HEAD"): DiffEntry[] {
-  const numstatOut = execFileSync(
-    "git",
-    ["diff", "--numstat", "--no-renames", `${baseRef}...${candidate}`],
-    { cwd, encoding: "utf8" }
-  ).trim();
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 10 * 1024 * 1024,
+    });
 
-  if (!numstatOut) return [];
+  const base = git("merge-base", "--", baseRef, candidate).trim();
+  const diff = (format: string[], ...paths: string[]) =>
+    git("diff", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+      ...format, base, candidate, "--", ...paths);
 
-  const rawOut = execFileSync(
-    "git",
-    ["diff", "--raw", "--no-renames", `${baseRef}...${candidate}`],
-    { cwd, encoding: "utf8" }
-  ).trim();
-
-  const modesByPath = new Map<string, string>();
-  for (const line of rawOut.split("\n")) {
-    const [meta, ...pathParts] = line.split("\t");
-    const newMode = meta?.split(" ")[1] ?? "";
-    modesByPath.set(pathParts.join("\t"), newMode);
+  const raw = diff(["--raw", "-z"]).split("\0");
+  const modesByPath = new Map<string, string[]>();
+  for (let i = 0; i < raw.length - 1; i += 2) {
+    modesByPath.set(raw[i + 1]!, raw[i]!.slice(1).split(" ", 2));
   }
 
-  const patchOut = execFileSync(
-    "git",
-    ["diff", "--unified=0", "--no-renames", "--no-color", `${baseRef}...${candidate}`],
-    { cwd, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }
-  );
-
-  let currentPath = "";
-  const addedBytesByPath = new Map<string, number>();
-  for (const line of patchOut.split("\n")) {
-    if (line.startsWith("+++ b/")) {
-      currentPath = line.slice(6);
-    } else if (line.startsWith("+") && !line.startsWith("+++")) {
-      const prev = addedBytesByPath.get(currentPath) ?? 0;
-      addedBytesByPath.set(currentPath, prev + Buffer.byteLength(line.slice(1), "utf8"));
-    }
-  }
-
-  return numstatOut.split("\n").map((line) => {
-    const [addedStr, deletedStr, ...pathParts] = line.split("\t");
-    const path = pathParts.join("\t");
-    const isBinary = addedStr === "-" || deletedStr === "-";
-    const mode = modesByPath.get(path) ?? "";
+  return diff(["--numstat", "-z"]).split("\0").slice(0, -1).map((record) => {
+    const [added, deleted, ...name] = record.split("\t");
+    const path = name.join("\t");
+    const modes = modesByPath.get(path)!;
+    const isBinary = added === "-";
+    const addedBytes = Number(added) > 0
+      ? countAddedBytes(diff(["--unified=0"], `:(top,literal)${path}`))
+      : 0;
 
     return {
       path,
-      added: isBinary ? 0 : Number.parseInt(addedStr ?? "0", 10),
-      deleted: isBinary ? 0 : Number.parseInt(deletedStr ?? "0", 10),
-      addedBytes: addedBytesByPath.get(path) ?? 0,
+      added: isBinary ? 0 : Number(added),
+      deleted: isBinary ? 0 : Number(deleted),
+      addedBytes,
       isBinary,
-      isSymlink: mode === "120000",
-      isSubmodule: mode === "160000",
+      isSymlink: modes.includes("120000"),
+      isSubmodule: modes.includes("160000"),
     };
   });
 }
