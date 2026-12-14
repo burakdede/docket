@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { createProgram, defaultGrabDeps, detectEcosystem, initRepository } from "../../src/cli.js";
+import { createProgram, confirmDiff, detectEcosystem, initRepository } from "../../src/cli.js";
 import { GateConfigSchema } from "../../src/gate/schema.js";
 import { generateCompletionScript } from "../../src/ui/completion.js";
 
@@ -256,23 +256,16 @@ describe("CLI core commands", () => {
       assert.deepEqual(initRepository({ cwd: dir }).copiedWorkflows, []);
       assert.equal(existsSync(join(dir, ".specify/memory/constitution.md")), false);
 
-      // Test defaultGrabDeps helpers on temp repo
-      writeFileSync(join(dir, "untracked.ts"), "export const u = 1;\n", "utf8");
-      defaultGrabDeps.stageUntracked(dir);
-      defaultGrabDeps.installDeps("node -e 'process.exit(0)'", dir);
-
       const inStream = new PassThrough();
       const outStream = new PassThrough();
       inStream.end("y\n");
       assert.equal(
-        await defaultGrabDeps.confirmDiff("Proceed? ", { input: inStream, output: outStream }),
+        await confirmDiff("Proceed? ", { input: inStream, output: outStream }),
         true
       );
 
-      await assert.rejects(
-        () => createProgram().parseAsync(["node", "docket", "grab", "acme/widget#42", "--agent", "bad"]),
-        /Unsupported agent/
-      );
+      await createProgram().parseAsync(["node", "docket", "grab", "acme/widget#42", "--agent", "bad"]);
+      assert.equal(process.exitCode, 2);
 
       // Test in-process release with a gh shim and doctor failure when PATH is empty
       const binShim = join(dir, "shim-bin");
