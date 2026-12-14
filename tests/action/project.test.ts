@@ -155,3 +155,32 @@ it("reports the failed operation and HTTP status without echoing credentials", (
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+it("starts the missing check clock on the new head and quotes evidence as data", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const data = { id: 8, body: "## Evidence\n\n```\n**Observed**\n@team\n```", changed_files: 0,
+    head: { sha: "b".repeat(40) }, created_at: at, draft: false, state: "open" };
+  const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  const comments: Comment[] = [];
+  const read = (path: string) => {
+    if (path.includes("comments?")) return comments;
+    if (path.includes("files?") || path.includes("reviews?")) return [];
+    if (path.includes("check-runs?")) return { total_count: 0, check_runs: [] };
+    return data;
+  };
+  const render = (expected: string) => projectReview("acme/project", snapshot, pr, policy,
+    (_, status, body) => {
+      assert.equal(status, expected);
+      assert.doesNotMatch(body, /\*\*Observed\*\*\s+@/);
+      comments[0] = { ...open, user: bot, id: 5, body };
+    }, read);
+  render("checking");
+  comments[0]!.body = comments[0]!.body.replace(/"head_since":"[^"]+"/, '"head_since":"' + at + '"');
+  render("attention");
+  data.head.sha = "c".repeat(40);
+  render("checking");
+});
