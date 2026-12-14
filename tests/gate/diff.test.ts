@@ -43,6 +43,41 @@ function initTempRepo(): { repoDir: string; baseSha: string } {
 }
 
 describe("inspectGitDiff & evaluateDiffPolicy", () => {
+  it("preserves unusual names and counts added lines that resemble patch headers", () => {
+    const { repoDir, baseSha } = initTempRepo();
+    try {
+      const path = "src/tab\tline\n雪 ";
+      const content = "++ b/other";
+      writeFileSync(join(repoDir, path), content + "\n");
+      execFileSync("git", ["add", "."], { cwd: repoDir });
+      execFileSync("git", ["commit", "-m", "Add unusual path"], { cwd: repoDir });
+
+      const entries = inspectGitDiff(baseSha, repoDir);
+      assert.equal(entries[0]?.path, path);
+      assert.equal(entries[0]?.addedBytes, Buffer.byteLength(content));
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the previous mode when a symlink is deleted", () => {
+    const { repoDir } = initTempRepo();
+    try {
+      symlinkSync("index.ts", join(repoDir, "src/link"));
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: repoDir });
+      git("add", ".");
+      git("commit", "-m", "Add link");
+      git("rm", "src/link");
+      git("commit", "-m", "Remove link");
+
+      const entries = inspectGitDiff("HEAD^", repoDir);
+      assert.equal(entries[0]?.isSymlink, true);
+      assert.equal(entries[0]?.deleted, 1);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
   it("reports empty_diff when no changes exist", () => {
     const { repoDir, baseSha } = initTempRepo();
     try {
