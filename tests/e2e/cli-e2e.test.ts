@@ -34,9 +34,9 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
 
     assert.ok(paths.includes("dist/cli.js"));
     assert.ok(paths.includes("templates/gates.yml"));
-    assert.ok(paths.includes("templates/docket-lease.yml"));
-    assert.ok(paths.includes("templates/docket-verify.yml"));
-    assert.ok(paths.includes("templates/docket-label.yml"));
+    assert.ok(!paths.includes("templates/docket-lease.yml"));
+    assert.ok(!paths.includes("templates/docket-verify.yml"));
+    assert.ok(!paths.includes("templates/docket-label.yml"));
     assert.equal(
       paths.some((p) => p.startsWith("src/") || p.startsWith("tests/") || p.startsWith("backlog/")),
       false
@@ -61,12 +61,14 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
         "utf8"
       );
 
-      execFileSync("node", [cliPath, "init", "--workflows"], { cwd: repoDir, stdio: "pipe" });
+      execFileSync("node", [cliPath, "init", "--workflows", "--local"], { cwd: repoDir, stdio: "pipe" });
       assert.ok(existsSync(join(repoDir, ".specify/gates.yml")));
-      assert.ok(existsSync(join(repoDir, ".specify/memory/constitution.md")));
-      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-lease.yml")));
-      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-verify.yml")));
-      assert.ok(existsSync(join(repoDir, ".github/workflows/docket-label.yml")));
+      assert.ok(!existsSync(join(repoDir, ".specify/memory/constitution.md")));
+      assert.ok(existsSync(join(repoDir, ".github/workflows/docket_signal.yml")));
+      assert.match(readFileSync(join(repoDir, ".github/workflows/docket.yml"), "utf8"), /burakdede\/docket@[0-9a-f]{40}/);
+      assert.ok(!existsSync(join(repoDir, ".github/workflows/docket-lease.yml")));
+      assert.ok(!existsSync(join(repoDir, ".github/workflows/docket-verify.yml")));
+      assert.ok(!existsSync(join(repoDir, ".github/workflows/docket-label.yml")));
 
       writeFileSync(join(repoDir, "src/lib.ts"), "export const v = 1;\n", "utf8");
       execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
