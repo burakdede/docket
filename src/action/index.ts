@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { githubReader } from "../github/read.js";
 import { relationships } from "../github/relationships.js";
-import { projectIssue, publisher } from "./project.js";
+import { projectIssue, publisher, WriteError } from "./project.js";
 import { projectReview } from "./review.js";
 import { route } from "./route.js";
 
@@ -24,7 +24,8 @@ try {
   } else {
     appendFileSync(process.env.GITHUB_OUTPUT!, `issues=${JSON.stringify(issues)}\n`);
   }
-} catch {
+} catch (error) {
+  if (error instanceof WriteError) console.error(error.message);
   console.error("Could not confirm GitHub state. Check permissions, label ownership and configuration before retrying.");
   process.exitCode = 1;
 }

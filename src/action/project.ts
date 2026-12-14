@@ -8,11 +8,16 @@ import { api, githubReader } from "../github/read.js";
 export type Snapshot = NonNullable<ReturnType<ReturnType<typeof githubReader>["inspect"]>>;
 export type Write = (path: string, method: "POST" | "PATCH" | "DELETE", body?: object) => void;
 
+export class WriteError extends Error {}
+
 export const write: Write = (path, method, body) => {
   const args = ["api", "--hostname", "github.com", "--method", method, path];
   if (body) args.push("--input", "-");
   const result = spawnSync("gh", args, { input: JSON.stringify(body), stdio: ["pipe", "ignore", "pipe"] });
-  if (result.status !== 0) throw new Error("GitHub write needs reconciliation");
+  if (result.status !== 0) {
+    const status = result.stderr?.toString().match(/HTTP \d{3}/)?.[0] ?? "no response";
+    throw new WriteError(`${method} ${path} failed (${status})`);
+  }
 };
 
 const owner = "Managed by Docket";

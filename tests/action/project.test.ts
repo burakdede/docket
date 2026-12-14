@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { projectIssue, publisher, type Snapshot, type Write } from "../../src/action/project.js";
+import { projectIssue, publisher, write, type Snapshot, type Write } from "../../src/action/project.js";
 import { projectReview, latestChecks } from "../../src/action/review.js";
 import { parsePolicy } from "../../src/core/policy.js";
 import { findCard } from "../../src/core/card.js";
@@ -136,4 +139,19 @@ it("reuses the review thread and separates reports, provider checks and human de
   project();
   assert.equal(updates[5]?.status, null);
   assert.throws(() => latestChecks("root", sha, () => ({ total_count: 1, check_runs: [] })), /Incomplete/);
+});
+
+it("reports the failed operation and HTTP status without echoing credentials", () => {
+  const temp = mkdtempSync(join(tmpdir(), "docket-denied-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(join(temp, "gh"), "#!/bin/sh\necho 'gh: private token (HTTP 403)' >&2\nexit 1\n", { mode: 0o755 });
+    process.env.PATH = temp;
+    assert.throws(() => write("repos/acme/project/issues/3/comments", "POST", { body: "secret" }), {
+      message: "POST repos/acme/project/issues/3/comments failed (HTTP 403)",
+    });
+  } finally {
+    process.env.PATH = path;
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
