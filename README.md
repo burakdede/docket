@@ -1,45 +1,63 @@
 # Docket
 
-Invite help on a GitHub issue, make ownership visible and put the evidence a reviewer needs beside the diff.
+**Help contributors start the right fix and bring the evidence you need to review it.**
 
-**v0.0.1 preview** · [Live review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Verification limits](./docs/release.md)
+Avoid duplicate PRs by making ownership visible before anyone starts. One GitHub issue tells contributors and coding agents who’s working on the fix, what to leave alone, and what to show in the PR.
 
-Start with one public repository. Separate-account fork permissions and live Claude Code support still need verification.
+[Live issue](https://github.com/burakdede/docket-demo/issues/1) · [Review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Install the preview](./docs/maintainers.md#install) · [CLI reference](./docs/commands.md)
 
-Each repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Docket needs no central service, database or separate account.
+Each public repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing CI, templates, and merge rules. You need no server, database, or Docket account.
 
 ## Start with one issue
 
-Use the [read-only preview](./docs/commands.md#docket-preview) to find overlapping PRs. [Install the workflows](./docs/maintainers.md#install) with `docket init`. Choose a fix you’re ready to review. Check for an existing PR, then post this issue comment.
+**1. Invite a fix.** After [installing the workflows](./docs/maintainers.md#install), post a new comment. In this example, verification misses local files. Ask for a count before and after the fix.
 
 ```text
 /docket open
-Goal: Count new and modified files in local verification.
-Exclude: Changes to the Git index.
-Evidence: Show the count before and after, then compare the index.
+Goal: Count new and edited files
+Exclude: Changing the index
+Evidence: Compare both counts
 ```
 
-Assign one contributor in GitHub. Ask them to put the observation in your usual PR template. Review the diff and current CI together. A passing check cannot tell you whether the test catches the bug.
+**2. Choose one contributor.** Assign them in GitHub. The issue card shows the owner and the agreed scope. Contributors can work entirely in GitHub or [use an agent](./skills/docket/SKILL.md).
 
-See the [maintainer guide](./docs/maintainers.md) for a first review and [invitation policy](./docs/invitations.md) for commands. [Remove Docket safely](./docs/rollback.md) if you decide to stop.
+**3. Review the result.** Ask the contributor to link the issue with `Fixes #1` in the PR description, replacing `1` with the issue number. Under `## Evidence` or your [configured heading](./docs/invitations.md#optional-repository-settings), they describe what they observed.
 
-## Contributing a fix
+> With one partially staged file and one new file, the count went from 0 to 2. The Git index stayed byte-for-byte identical.
 
-Confirm the assignment before editing or starting an agent. If a PR already exists, continue there. Follow the [contributor guide](./docs/contributors.md) to report what changed and what you could not verify.
+The [review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) separates that report from configured CI results. Filter open PRs by [`docket:review`](./docs/maintainers.md#review-queue) to find work waiting for you.
 
-For an existing agent session, paste the issue URL and ask it to check ownership first. The optional [Docket skill](./skills/docket/SKILL.md) explains when to stop and how to resume a review.
+## Try the CLI on a live issue
 
-## Local development
-
-The unscoped npm package belongs to another project. Build this checkout with Node.js 24 and Git.
+[Install the CLI](./docs/maintainers.md#install), then run these read-only commands. They leave the demo untouched.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-node dist/cli.js --version
-npm pack
+repo=burakdede/docket-demo
+docket list "$repo"
+docket inspect "$repo#1" --json
 ```
 
-Install the generated tarball with `npm install --global ./burakdede-docket-0.0.1.tgz`. Authenticate with `gh auth login` for GitHub operations.
+`list` shows invited work. `inspect` tells the signed-in user what to do. Here’s the relevant part of the owner’s response for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
 
-[CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md) · [Trust boundaries](./docs/architecture.md) · [Develop Docket](./CONTRIBUTING.md) · [Pilot guide](./docs/pilot.md) · [Release checks](./docs/release.md) · [MIT license](./LICENSE)
+```json
+{
+  "issue": 1,
+  "revision": 2,
+  "state": "bound",
+  "holder_login": "burakdede",
+  "primary_pr": 3,
+  "action": "RESUME"
+}
+```
+
+`bound` means the issue already has a primary PR. The owner sees **RESUME** and continues on [PR #3](https://github.com/burakdede/docket-demo/pull/3). Other contributors see **OTHER** and can review that PR or choose another issue.
+
+## Guides
+
+| I want to… | Start here |
+| --- | --- |
+| Maintain a project | [Setup and review](./docs/maintainers.md) · [Invitations](./docs/invitations.md) · [Removal](./docs/rollback.md) |
+| Contribute a fix | [Contributor guide](./docs/contributors.md) · [Local checks](./docs/configuration.md) |
+| Evaluate Docket | [Trust boundaries](./docs/architecture.md) · [Pilot guide](./docs/pilot.md) · [Development](./CONTRIBUTING.md) · [MIT license](./LICENSE) |
+
+**v0.0.1 preview** · Separate-account forks and live Claude Code support still need [verification](./docs/release.md).

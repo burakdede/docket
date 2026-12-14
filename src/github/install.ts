@@ -16,7 +16,7 @@ export function migrationPreview(cwd: string) {
   return candidate;
 }
 
-const pin = "d5ea2598112d7f2267fff010f002cde6629a70dd";
+const pin = "175ca38f6321f5b7489d4bb9084145470f691c4d";
 
 export function installWorkflows(cwd: string, templates: string, dryRun: boolean) {
   const folder = join(cwd, ".github/workflows");

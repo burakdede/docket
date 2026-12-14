@@ -22,13 +22,15 @@ else if (query) {
     "/commits/main": { sha: state.base },
     "/git/trees/main": { tree: [], truncated: false },
     "/collaborators/sam/permission": { permission: "write", user: state.owner },
+    "/collaborators/guest/permission": { permission: "read", user: { id: 8, login: "guest", type: "User" } },
     "/issues/42": { title: "Count files", body: "Include staged files", state: "open", assignees: [actor] },
     "/issues/42/events": [{ event: "assigned", created_at: "2026-01-02T00:00:00Z", assignee: actor }],
     "/issues/87": { pull_request: {} },
     "/pulls/87": { id: 300, number: 87, user: actor, state: "open", merged: false, created_at: date,
       draft: state.draft, base: { ref: "main" }, head: { sha: "a".repeat(40) }, body: state.body, changed_files: 1 },
     "/pulls/87/files": [{ filename: "count.ts", status: "added" }],
-    "/pulls/87/reviews": [],
+    "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED",
+      submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: null }] : [],
     "/labels": state.labels,
     "/issues/42/comments": state.issue,
     "/issues/87/comments": state.pr,
@@ -41,6 +43,7 @@ else if (query) {
   const data = args.includes("--input") ? JSON.parse(fs.readFileSync(0)) : {};
   const labels = path.startsWith("/issues/42/") ? state.issueLabels : state.prLabels;
   if (path === "/labels") state.labels.push(data);
+  else if (path.endsWith("/reactions")) state.receipts.push(path + ":" + data.content);
   else if (method === "PATCH") {
     const comment = [...state.issue, ...state.pr].find((item) => item.id === Number(path.split("/").pop()));
     if (comment.user.id !== bot.id) process.exit(1);
