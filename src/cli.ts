@@ -11,6 +11,8 @@ import { installWorkflows } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
+import { submit, verifyWorkspace } from "./git/submission.js";
+import { workspace } from "./git/workspace.js";
 import { cleanAllWorktrees } from "./git/worktree.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
 import { failLine, okLine, ui } from "./ui/terminal.js";
@@ -252,7 +254,9 @@ Examples:
     .option("--output <path>", "Write JSON gate report to path")
     .option("--json", "Print JSON gate report to stdout", false)
     .action((opts: { base: string; trustProject?: boolean; evidence?: string; trustBaseConfig?: boolean; output?: string; json?: boolean }) => {
-      const report = runAllGates({
+      const cwd = process.cwd();
+      const work = workspace(cwd);
+      const report = work ? verifyWorkspace(cwd, work, opts) : runAllGates({
         baseRef: opts.base,
         trustProject: opts.trustProject,
         evidence: opts.evidence,
@@ -260,6 +264,7 @@ Examples:
         outputJsonPath: opts.output,
       });
 
+      if (work && opts.output) writeFileSync(opts.output, JSON.stringify(report, null, 2));
       if (opts.json) {
         console.log(JSON.stringify(report));
       } else {
@@ -321,6 +326,30 @@ Examples:
     });
   }
 
+  program.command("submit")
+    .description("Preview a verified patch and confirm a draft on your fork")
+    .option("--title <title>", "Draft PR title")
+    .option("--template <path>", "Select a repository PR template")
+    .option("--json", "Preview without publishing")
+    .action(async (opts) => {
+      let preview;
+      try {
+        const url = await submit(process.cwd(), opts, async (value) => {
+          preview = value;
+          if (opts.json) return false;
+          console.log(value.patch, value.draft.title, value.draft.body);
+          return !!input.isTTY && !!output.isTTY && await confirmDiff("Push this commit and open a draft? [y/N] ");
+        });
+        if (opts.json) console.log(JSON.stringify(preview));
+        if (url) console.log(url);
+        else process.exitCode = 6;
+      } catch {
+        process.exitCode = 5;
+        const reason = "Check your workspace, GitHub access, template and verified evidence before retrying.";
+        if (opts.json) console.log(JSON.stringify({ reason }));
+        else console.error(reason);
+      }
+    });
   registerReads(program);
   return program;
 }

@@ -7,7 +7,7 @@ const input = "acme/widget#42";
 const opts = { agent: "codex", trustProject: true };
 const live: Live = {
   action: "START", actor: { id: 1, login: "sam" }, branch: "main", heading: "Evidence", url: "issue",
-  kind: "select", digest: "digest",
+  kind: "select", scope: undefined, digest: "digest",
   facts: issueSchema.parse({
     schema: "docket.issue/v1", issue: 42, mode: "select", repository_id: 1, revision: 1, state: "owned",
     holder_id: 1, holder_login: "sam", expires_at: null, primary_pr: null, related_prs: [],
@@ -19,6 +19,7 @@ const live: Live = {
 function fixture() {
   const calls: string[] = [];
   const deps: WorkServices = {
+    remember: () => {},
     current: () => live,
     post: (_, command) => calls.push(command),
     prepareIssueWorktree(params) {
