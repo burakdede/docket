@@ -1,0 +1,21 @@
+{
+  "schema": "docket.issue/v1",
+  "repository_id": 321,
+  "issue": 42,
+  "revision": 1,
+  "mode": "select",
+  "state": "owned",
+  "holder_id": 781,
+  "holder_login": "lee",
+  "expires_at": null,
+  "primary_pr": null,
+  "related_prs": [],
+  "goal": "Include new and modified files in local verification.",
+  "exclude": [
+    "Changing the user index or publishing a commit."
+  ],
+  "evidence": "Show counts and an unchanged index.",
+  "scope": null,
+  "reason": "assigned",
+  "observed_at": "2026-12-14T18:35:12Z"
+}

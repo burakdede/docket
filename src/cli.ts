@@ -6,6 +6,7 @@ import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
+import { registerReads } from "./github/commands.js";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
 import { runAllGates, type GateReport } from "./gate/runner.js";
 import { loadGateConfig } from "./gate/schema.js";
@@ -410,6 +411,7 @@ Examples:
       executeRelease(issue);
     });
 
+  registerReads(program);
   return program;
 }
 

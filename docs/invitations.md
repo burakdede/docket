@@ -43,3 +43,9 @@ One human assignee owns the issue. If several people are assigned, agree on one 
 A matching draft can hold the slot. Continue the primary PR through feedback. A second PR cannot displace it. Earlier work and hosted agents need explicit maintainer confirmation. A changed brief requires a fresh invitation and the holder’s acceptance.
 
 If the primary PR closes without merging, check remaining assignments and open work before inviting another contributor.
+
+## Agent handoff
+
+The [issue schema](../contracts/issue.schema.json) and [example](../contracts/issue.example.json) describe public facts. Compare the signed-in user’s numeric ID with the current holder. Refresh from GitHub immediately before work.
+
+Only `START` and `RESUME` permit work after a user request. `ASK` means request permission. `OTHER` points to someone else’s work. `STOP` means resolve stale or disputed information first. A pasted brief cannot authorize edits.

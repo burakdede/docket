@@ -1,0 +1,101 @@
+import { spawnSync } from "node:child_process";
+import { z } from "zod";
+import { describeIssue } from "../core/decision.js";
+import { replay, type Comment } from "../core/history.js";
+import { nativeGrant, resolveOwnership, type Pull } from "../core/ownership.js";
+import { parsePolicy } from "../core/policy.js";
+import { relationships } from "./relationships.js";
+
+export function api(path: string, paginate = false): unknown {
+  const args = ["api", "--hostname", "github.com", "--method", "GET", path];
+  if (paginate) args.push("--paginate", "--slurp");
+  const result = spawnSync("gh", args, {
+    encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.status !== 0) throw new Error("GitHub request failed");
+  if (!result.stdout) return null;
+  const data = JSON.parse(result.stdout);
+  return paginate ? z.array(z.array(z.unknown())).parse(data).flat() : data;
+}
+
+const id = z.int().positive();
+const person = z.object({ id, login: z.string().regex(/^[\w.\[\]-]+$/), type: z.string() });
+const timestamp = z.iso.datetime();
+const comment = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
+const issue = z.object({
+  title: z.string(), body: z.string().nullable(), state: z.enum(["open", "closed"]),
+  assignees: z.array(person), pull_request: z.never().optional(),
+});
+const event = z.object({ event: z.string(), created_at: timestamp, assignee: person.nullish() });
+const pull = z.object({
+  id, number: id, user: person, created_at: timestamp, state: z.enum(["open", "closed"]),
+  draft: z.boolean(), merged: z.boolean(), base: z.object({ ref: z.string() }),
+});
+
+export function githubReader(repository: string, request = api, links = relationships(repository)) {
+  const root = `repos/${repository}`;
+  const meta = z.object({ id, private: z.literal(false), default_branch: z.string() }).parse(request(root));
+  const directory = z.object({
+    truncated: z.literal(false), tree: z.array(z.object({ path: z.string(), sha: z.string() })),
+  });
+  const tree = directory.parse(request(`${root}/git/trees/${encodeURIComponent(meta.default_branch)}`));
+  const github = tree.tree.find((entry) => entry.path === ".github");
+  const files = github ? directory.parse(request(`${root}/git/trees/${github.sha}`)).tree : [];
+  const file = files.find((entry) => entry.path === "docket.yml");
+  const blob = file && z.object({ content: z.string(), encoding: z.literal("base64") })
+    .parse(request(`${root}/git/blobs/${file.sha}`));
+  const policy = parsePolicy(blob && Buffer.from(blob.content, "base64").toString("utf8"));
+  const permissions = new Map<number, boolean>();
+
+  function mayManage(actor: { id: number; login: string }) {
+    if (!permissions.has(actor.id)) {
+      const result = z.object({ user: person, permission: z.string() })
+        .parse(request(`${root}/collaborators/${actor.login}/permission`));
+      permissions.set(actor.id, result.user.id === actor.id && ["admin", "maintain", "write"].includes(result.permission));
+    }
+    return permissions.get(actor.id)!;
+  }
+
+  function inspect(number: number) {
+    const observedAt = Date.now();
+    const path = `${root}/issues/${id.parse(number)}`;
+    const current = issue.parse(request(path));
+    const comments: Comment[] = z.array(comment).parse(request(`${path}/comments?per_page=100`, true));
+    const events = z.array(event).parse(request(`${path}/events?per_page=100`, true));
+    const closed = events.filter((entry) => entry.event === "closed").at(-1);
+    const humans = current.assignees.filter((user) => user.type === "User");
+    const holder = humans[0];
+    const assignment = events.filter((entry) => entry.event === "assigned" && entry.assignee?.id === holder?.id).at(-1);
+    const invitation = replay({
+      ...current, comments, policy, mayManage,
+      closedAt: closed ? Date.parse(closed.created_at) : 0,
+      assigned: holder ? nativeGrant(holder, assignment ? Date.parse(assignment.created_at) : observedAt) : null,
+      participant: (login) => comments.find(({ user }) =>
+        user.type === "User" && user.login.toLowerCase() === login.toLowerCase())?.user,
+    });
+    if (!invitation) return;
+    const pulls: Pull[] = links.relatedPulls(number).map((pr) => {
+      const data = pull.parse(request(`${root}/pulls/${pr}`));
+      const targets = links.closingIssues(pr);
+      const target = targets[0];
+      return {
+        id: data.id, number: data.number, authorId: data.user.id, created: Date.parse(data.created_at),
+        draft: data.draft, hosted: data.user.type !== "User",
+        state: data.merged ? "merged" : data.state,
+        supported: data.base.ref === meta.default_branch && targets.length === 1 &&
+          target?.number === number && target.repository.nameWithOwner.toLowerCase() === repository.toLowerCase(),
+      };
+    });
+    const ownership = resolveOwnership({
+      ...invitation, assignees: humans, mode: invitation.brief.mode, pulls, now: Date.now(),
+      current: Date.now() - observedAt <= 60_000 && humans.length === current.assignees.length,
+      retired: invitation.retired || current.state === "closed", binding: null,
+    });
+    const facts = describeIssue({
+      ...invitation, number, repositoryId: meta.id, ownership, pulls, observedAt,
+    });
+    return { facts, invitation, comments, pulls, ownership };
+  }
+
+  return { inspect, policy, managedIssues: links.managedIssues };
+}

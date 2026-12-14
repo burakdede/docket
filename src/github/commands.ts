@@ -1,0 +1,63 @@
+import type { Command } from "commander";
+import { z } from "zod";
+import { markdownBrief, nextAction, type Issue } from "../core/decision.js";
+import { parseIssueUrl } from "./lease.js";
+import { api, githubReader } from "./read.js";
+
+const repositoryName = z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/);
+const viewer = z.object({ id: z.int().positive() });
+
+function stop(json: boolean, status: number, reason: string) {
+  process.exitCode = status;
+  if (json) console.log(JSON.stringify({ action: "STOP", reason }));
+  else console.error(reason);
+}
+
+export function registerReads(program: Command, reader = githubReader, request = api) {
+  program.command("inspect <issue>")
+    .description("Check current ownership and the next step on GitHub")
+    .option("--json", "Write one viewer-specific decision")
+    .option("--format <format>", "Output format", "markdown")
+    .action((input: string, opts: { json?: boolean; format: string }) => {
+      const json = !!opts.json || opts.format === "json";
+      let coords;
+      try {
+        coords = parseIssueUrl(input);
+        repositoryName.parse(`${coords.owner}/${coords.repo}`);
+        z.int().positive().parse(coords.issueNumber);
+        z.enum(["markdown", "json"]).parse(opts.format);
+      } catch {
+        return stop(json, 2, "Expected owner/repo#number and Markdown or JSON format.");
+      }
+      try {
+        const actor = viewer.parse(request("user"));
+        const { owner, repo, issueNumber } = coords;
+        const issue = reader(`${owner}/${repo}`).inspect(issueNumber)?.facts;
+        if (!issue) return stop(json, 0, "No current invitation. Ask a maintainer.");
+        const action = nextAction(issue, actor.id, Date.now());
+        console.log(json ? JSON.stringify({ ...issue, action }) : markdownBrief(issue, action));
+      } catch {
+        stop(json, 5, "Unable to verify ownership. Check GitHub access and retry.");
+      }
+    });
+
+  program.command("list <repository>")
+    .description("List current invitations from GitHub")
+    .option("--state <state>", "Filter by invitation state")
+    .option("--json", "Write one JSON object")
+    .action((repository: string, opts: { state?: string; json?: boolean }) => {
+      if (!repositoryName.safeParse(repository).success) return stop(!!opts.json, 2, "Expected owner/repo.");
+      try {
+        const source = reader(repository);
+        const issues: Issue[] = [];
+        for (const number of source.managedIssues()) {
+          const issue = source.inspect(number)?.facts;
+          if (issue && (!opts.state || issue.state === opts.state)) issues.push(issue);
+        }
+        if (opts.json) console.log(JSON.stringify({ repository, issues }));
+        else for (const issue of issues) console.log(`#${issue.issue}  ${issue.state}  ${issue.goal.split("\n")[0]}`);
+      } catch {
+        stop(!!opts.json, 5, "Unable to read invitations. Check GitHub access and retry.");
+      }
+    });
+}

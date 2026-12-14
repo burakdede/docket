@@ -1,0 +1,130 @@
+import { it } from "node:test";
+import assert from "node:assert/strict";
+import { Command } from "commander";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { api, githubReader } from "../../src/github/read.js";
+import { registerReads } from "../../src/github/commands.js";
+import { replay, type History } from "../../src/core/history.js";
+import { parsePolicy } from "../../src/core/policy.js";
+
+const owner = { id: 1, login: "sam", type: "User" };
+const lee = { id: 2, login: "lee", type: "User" };
+function comment(id: number, body: string, user = owner) {
+  const at = new Date(id * 1000).toISOString();
+  return { id, user, body, created_at: at, updated_at: at };
+}
+const history: History = {
+  title: "Test", body: "Count files", closedAt: 0, comments: [], policy: parsePolicy(),
+  mayManage: (actor) => actor.id === owner.id,
+  participant: (login) => login === lee.login ? lee : undefined,
+  assigned: null,
+};
+const open = comment(1, "/docket open");
+const assign = comment(2, "/docket assign @lee");
+const update = comment(4, "/docket open\nGoal: New goal");
+
+it("replays ordered, unedited maintainer decisions and requires fresh holder acceptance", () => {
+  const comments = [assign, open, open, comment(3, "/docket accept", lee), update];
+  const state = replay({ ...history, comments });
+  assert.equal(state?.revision, 2);
+  assert.equal(state?.changed, true);
+  assert.equal(state?.grant?.holder.id, 2);
+  const accepted = replay({ ...history, comments: [...comments, comment(5, "/docket accept", lee)] });
+  assert.equal(accepted?.changed, false);
+  assert.equal(replay({ ...history, comments: [
+    { ...open, updated_at: update.updated_at }, comment(3, "/docket open", lee),
+    comment(5, "/docket open", { ...owner, type: "Bot" }),
+  ] }), undefined);
+  assert.equal(replay({ ...history, comments, closedAt: 5000 }), undefined);
+});
+
+it("respects pause, release, withdrawal and explicit primary selection", () => {
+  function run(...bodies: string[]) {
+    return replay({ ...history, comments: [open, ...bodies.map((body, i) => comment(i + 2, "/docket " + body))] });
+  }
+  assert.equal(run("pause", "assign @lee")?.grant, null);
+  assert.equal(run("pause", "resume", "assign @lee", "primary #5")?.confirmedPrimary, 5);
+  assert.equal(run("assign @lee", "primary #5", "release taking over")?.grant, null);
+  assert.equal(run("withdraw", "resume")?.retired, true);
+  assert.equal(run("withdraw", "open")?.revision, 2);
+  assert.equal(replay({ ...history, comments: [open, assign, comment(3, "/docket release", lee)] })?.grant, null);
+});
+
+const repo = "acme/project";
+const meta = { id: 12, private: false, default_branch: "main" };
+const links = {
+  managedIssues: () => [42],
+  linkedIssues: () => [42],
+  closingIssues: () => [{ number: 42, repository: { nameWithOwner: repo } }],
+  relatedPulls: () => [87],
+};
+function request(path: string) {
+  const routes: Record<string, unknown> = {
+    "": meta,
+    "/git/trees/main": { truncated: false, tree: [{ path: ".github", sha: "tree" }] },
+    "/git/trees/tree": { truncated: false, tree: [{ path: "docket.yml", sha: "file" }] },
+    "/git/blobs/file": { content: Buffer.from("version: 1").toString("base64"), encoding: "base64" },
+    "/issues/42": { title: "Count", body: "Test", state: "open", assignees: [lee] },
+    "/issues/42/comments?per_page=100": [open, assign, comment(3, "Ready", lee)],
+    "/issues/42/events?per_page=100": [{ event: "assigned", created_at: assign.created_at, assignee: lee }],
+    "/collaborators/sam/permission": { user: owner, permission: "write" },
+    "/pulls/87": { id: 88, number: 87, user: lee, state: "open", draft: true, merged: false,
+      created_at: update.created_at, base: { ref: "main" } },
+  };
+  return routes[path.slice(("repos/" + repo).length)];
+}
+
+it("resolves current ID, policy and the sole closing target", () => {
+  const reader = githubReader(repo, request, links);
+  const data = reader.inspect(42);
+  assert.equal(data?.facts.state, "bound");
+  assert.equal(data?.facts.primary_pr, 87);
+  assert.equal(data?.facts.holder_id, lee.id);
+  assert.throws(() => githubReader(repo, () => ({ ...meta, private: true }), links));
+  const revoked = githubReader(repo, (path) => path.endsWith("permission")
+    ? { user: lee, permission: "admin" } : request(path), links);
+  assert.equal(revoked.inspect(42), undefined);
+});
+
+it("renders CLI reads and refuses unknown inputs and missing credentials", async (t) => {
+  const previous = process.exitCode;
+  const output = t.mock.method(console, "log", () => {});
+  t.mock.method(console, "error", () => {});
+  const program = new Command();
+  registerReads(program, () => githubReader(repo, request, links), () => lee);
+  const run = (...args: string[]) => program.parseAsync(["node", "docket", ...args]);
+  try {
+    await run("inspect", "acme/project#42", "--json");
+    assert.equal(JSON.parse(output.mock.calls[0]!.arguments[0]).action, "RESUME");
+    await run("inspect", "acme/project#42");
+    await run("list", repo);
+    await run("list", repo, "--state", "bound", "--json");
+    assert.equal(JSON.parse(output.mock.calls[3]!.arguments[0]).issues.length, 1);
+    await run("inspect", "invalid", "--json");
+    assert.equal(process.exitCode, 2);
+    await run("list", "invalid");
+    assert.equal(process.exitCode, 2);
+    await run("inspect", "acme/project#999");
+    assert.equal(process.exitCode, 5);
+  } finally {
+    process.exitCode = previous;
+  }
+});
+
+it("flattens GitHub pages and rejects a failed process", () => {
+  const dir = mkdtempSync(join(tmpdir(), "docket-api-"));
+  const path = process.env.PATH;
+  try {
+    const file = join(dir, "gh");
+    writeFileSync(file, "#!/bin/sh\necho '[[1],[2]]'\n", { mode: 0o755 });
+    process.env.PATH = dir;
+    assert.deepEqual(api("test", true), [1, 2]);
+    writeFileSync(file, "#!/bin/sh\nexit 1\n");
+    assert.throws(() => api("test"), /failed/);
+  } finally {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
