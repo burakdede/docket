@@ -21,21 +21,22 @@ Scaffolds `.specify/gates.yml` and `.specify/memory/constitution.md` (without ov
 ## `docket verify`
 
 ```bash
-docket verify [--base <ref>] [--trust-base-config] [--output <path>] [--json]
+docket verify --base origin/main
+docket verify --base origin/main --trust-project --evidence "Count changed from 0 to 2"
 ```
 
-Evaluates diff policies ([`src/gate/diff.ts`](../src/gate/diff.ts)) and sequentially executes `verification.commands` ([`src/gate/runner.ts`](../src/gate/runner.ts)).
+Inspect the candidate before approving commands. Verification includes nonignored working files and preserves partial staging. The latest candidate stays in a private local Git ref. Keep secrets out of the working tree.
 
-- `--base <ref>`: Base git ref to diff against (default: `origin/main`).
-- `--trust-base-config`: Reads `.specify/gates.yml` strictly from `--base` via `git show`.
-- `--output <path>`: Writes JSON `GateReport` to `<path>`.
-- `--json`: Prints JSON `GateReport` to stdout.
-- Exits `0` on pass, `1` on policy or command failure.
+- Use `--trust-base-config` to read policy from the base commit. This flag alone never runs commands.
+- Use `--trust-project` each time you approve the project and its commands. They run in a fresh shallow checkout with a temporary home and a minimal environment. This is no sandbox. Commands still have your operating system permissions. Include dependency setup in approved commands when needed.
+- Use `--json` for one report or `--output <path>` to save it outside the candidate. Keep sensitive data out of output and evidence.
+
+Exit 4 means a policy or command failed. Exit 6 means commands await approval. Without configured tests, inspect the unchecked list before drawing conclusions.
 
 ## `docket grab`
 
 ```bash
-docket grab <issue> [--agent claude|codex] [--max-turns <n>] [-y, --yes]
+docket grab <issue> --trust-project [--agent claude|codex] [--max-turns <n>] [-y, --yes]
 ```
 
 `<issue>` accepts `owner/repo#42`, `#42` (auto-resolved from local `upstream`/`origin` git remote), or a full GitHub issue URL.

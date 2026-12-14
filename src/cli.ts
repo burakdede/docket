@@ -24,7 +24,7 @@ import {
   postReleaseComment,
 } from "./github/lease.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
-import { failLine, formatBytes, formatDiffStat, okLine, ui, withSpinner } from "./ui/terminal.js";
+import { failLine, formatDiffStat, okLine, ui, withSpinner } from "./ui/terminal.js";
 
 function resolveTemplatesDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -337,37 +337,33 @@ Examples:
     .command("verify")
     .description("Run deterministic diff and test gates against a base git ref")
     .option("--base <ref>", "Base git ref to diff against", "origin/main")
+    .option("--trust-project", "Run project commands in a disposable checkout for this run")
+    .option("--evidence <text>", "Record a contributor observation")
     .option("--trust-base-config", "Load .specify/gates.yml from base git ref", false)
     .option("--output <path>", "Write JSON gate report to path")
     .option("--json", "Print JSON gate report to stdout", false)
-    .action((opts: { base: string; trustBaseConfig?: boolean; output?: string; json?: boolean }) => {
+    .action((opts: { base: string; trustProject?: boolean; evidence?: string; trustBaseConfig?: boolean; output?: string; json?: boolean }) => {
       const report = runAllGates({
         baseRef: opts.base,
+        trustProject: opts.trustProject,
+        evidence: opts.evidence,
         trustBaseConfig: Boolean(opts.trustBaseConfig),
         outputJsonPath: opts.output,
       });
 
       if (opts.json) {
-        console.log(JSON.stringify(report, null, 2));
-        if (!report.passed) process.exit(1);
-        return;
+        console.log(JSON.stringify(report));
+      } else {
+        console.log(`Candidate ${report.candidate_tree} against ${report.base_sha}`);
+        for (const path of report.paths) console.log(JSON.stringify(path));
+        for (const result of report.command_results) console.log(`Exit ${result.exit_code}  ${result.command}`);
+        for (const command of report.skipped_commands) console.log(`Skipped  ${command}`);
+        if (report.evidence) console.log(`Contributor reports  ${report.evidence}`);
+        console.log(`Unchecked  ${report.unchecked.join(", ")}`);
+        for (const v of report.violations) console.error(`[${v.rule}] ${v.message}`);
+        if (report.passed) console.log(`Inspected ${report.files_changed} files.`);
       }
-
-      if (!report.passed) {
-        console.error(ui.red("docket gate verification FAILED:"));
-        for (const v of report.violations) {
-          console.error(`  ${ui.red("-")} ${ui.bold(`[${v.rule}]`)} ${v.message}`);
-        }
-        console.error(
-          ui.dim(`\nNext: Resolve the violations above and re-run 'docket verify --base ${opts.base}'.`)
-        );
-        process.exit(1);
-      }
-
-      console.log(
-        `${ui.green("✔")} docket gate verification PASSED (${report.files_changed} files, +${report.lines_added} lines, ${formatBytes(report.bytes_added)}).`
-      );
-      console.log(ui.dim("Next: Your diff satisfies .specify/gates.yml and is ready for PR review."));
+      if (!report.passed) process.exitCode = report.violations.some((v) => v.rule === "trust_required") ? 6 : 4;
     });
 
   program
@@ -394,10 +390,11 @@ Examples:
   program
     .command("grab <issue>")
     .description("Lease an agent-ready issue (owner/repo#42, #42, or URL), run agent, verify, and open PR")
+    .option("--trust-project", "Allow local project and agent execution for this run")
     .option("--agent <name>", "Local coding agent CLI (claude | codex)", "claude")
     .option("--max-turns <n>", "Max agent reasoning turns per attempt", "25")
     .option("-y, --yes", "Skip interactive diff confirmation prompt before creating PR", false)
-    .action(async (issue: string, opts: { agent: string; maxTurns: string; yes?: boolean }) => {
+    .action(async (issue: string, opts: { trustProject?: boolean; agent: string; maxTurns: string; yes?: boolean }) => {
       await executeGrab(issue, opts);
     });
 
@@ -422,7 +419,7 @@ export interface GrabDeps {
   compileTaskPrompt: typeof compileTaskPrompt;
   runAgent: typeof runAgent;
   stageUntracked: (worktreePath: string) => void;
-  runAllGates: typeof runAllGates;
+  runAllGates: (options: Parameters<typeof runAllGates>[0]) => GateReport;
   getDiffSummaryForReview: typeof getDiffSummaryForReview;
   confirmDiff: (
     promptText: string,
@@ -471,12 +468,18 @@ export const defaultGrabDeps: GrabDeps = {
  */
 export async function executeGrab(
   issueUrl: string,
-  opts: { agent: string; maxTurns: string; yes?: boolean },
+  opts: { trustProject?: boolean; agent: string; maxTurns: string; yes?: boolean },
   deps: GrabDeps = defaultGrabDeps
 ): Promise<{ status: "submitted" | "aborted" | "exhausted"; prUrl?: string; report?: GateReport }> {
   const agent = opts.agent as SupportedAgent;
   if (agent !== "claude" && agent !== "codex") {
     throw new Error(`Unsupported agent: ${opts.agent}. Use 'claude' or 'codex'.`);
+  }
+
+  if (!opts.trustProject) {
+    console.error("Review the project before running grab with --trust-project.");
+    process.exitCode = 6;
+    return { status: "aborted" };
   }
 
   const { owner, repo, issueNumber } = deps.parseIssueUrl(issueUrl);
@@ -533,6 +536,7 @@ export async function executeGrab(
     const report = deps.runAllGates({
       baseRef,
       trustBaseConfig: true,
+      trustProject: opts.trustProject,
       cwd: worktreePath,
     });
 

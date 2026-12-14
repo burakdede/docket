@@ -52,7 +52,7 @@ describe("executeGrab & executeRelease", () => {
       () =>
         executeGrab(
           "https://github.com/acme/widget/issues/42",
-          { agent: "unknown", maxTurns: "25", yes: true },
+          { trustProject: true, agent: "unknown", maxTurns: "25", yes: true },
           makeStubDeps()
         ),
       /Unsupported agent: unknown/
@@ -66,7 +66,7 @@ describe("executeGrab & executeRelease", () => {
 
     const res = await executeGrab(
       "https://github.com/acme/widget/issues/42",
-      { agent: "claude", maxTurns: "10", yes: true },
+      { trustProject: true, agent: "claude", maxTurns: "10", yes: true },
       makeStubDeps({
         compileTaskPrompt(params) {
           feedbacks.push(params.retryFeedback);
@@ -115,7 +115,7 @@ describe("executeGrab & executeRelease", () => {
     let pushed = false;
     const res = await executeGrab(
       "https://github.com/acme/widget/issues/42",
-      { agent: "codex", maxTurns: "25", yes: false },
+      { trustProject: true, agent: "codex", maxTurns: "25", yes: false },
       makeStubDeps({
         confirmDiff: async () => false,
         commitPushAndCreatePr() {
@@ -133,7 +133,7 @@ describe("executeGrab & executeRelease", () => {
     let pushed = false;
     const res = await executeGrab(
       "https://github.com/acme/widget/issues/42",
-      { agent: "claude", maxTurns: "25", yes: true },
+      { trustProject: true, agent: "claude", maxTurns: "25", yes: true },
       makeStubDeps({
         runAllGates: () => ({
           passed: false,

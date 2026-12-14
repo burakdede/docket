@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -46,6 +46,64 @@ constraints:
 }
 
 describe("runAllGates", () => {
+  it("can inspect a project without gates and states what was not checked", () => {
+    const { repoDir, baseSha } = setupGateRepo(["exit 1"]);
+    try {
+      rmSync(join(repoDir, ".specify/gates.yml"));
+      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: false, cwd: repoDir });
+      assert.deepEqual(report.paths, [".specify/gates.yml"]);
+      assert.ok(report.unchecked.includes("local tests not configured"));
+      assert.equal(report.command_results.length, 0);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports the exact checked tree without forwarding publishing credentials", () => {
+    const { repoDir, baseSha } = setupGateRepo([
+      'test -z "$GH_TOKEN$GITHUB_TOKEN$NPM_TOKEN" && cat tests/new.test.ts && git rev-parse HEAD^{tree}',
+    ]);
+    const env = { ...process.env, GH_TOKEN: "private", GITHUB_TOKEN: "private", NPM_TOKEN: "private" };
+    try {
+      writeFileSync(join(repoDir, "tests/new.test.ts"), "observation\n");
+      const args = [join(process.cwd(), "dist/cli.js"), "verify", "--json", "--base", baseSha];
+      const preview = spawnSync(process.execPath, args, { cwd: repoDir, encoding: "utf8", env });
+      assert.equal(preview.status, 6);
+      const skipped = JSON.parse(preview.stdout);
+      assert.equal(skipped.skipped_commands.length, 1);
+      const result = JSON.parse(execFileSync(process.execPath, [...args, "--trust-project"], {
+        cwd: repoDir, encoding: "utf8", env,
+      }));
+      assert.equal(result.base_sha, baseSha);
+      assert.equal(result.candidate_tree, skipped.candidate_tree);
+      assert.equal(result.command_results[0].output, `observation\n${result.candidate_tree}`);
+      assert.equal(result.policy_digest, skipped.policy_digest);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it("requires per-run trust and keeps command writes out of the source tree", () => {
+    const { repoDir, baseSha } = setupGateRepo(["echo ran > marker"]);
+    try {
+      writeFileSync(join(repoDir, "tests/new.test.ts"), "observation\n");
+      const options = { baseRef: baseSha, trustBaseConfig: true, cwd: repoDir };
+      const preview = runAllGates(options);
+      assert.equal(preview.command_results.length, 0);
+      assert.equal(preview.passed, false);
+      assert.equal(existsSync(join(repoDir, "marker")), false);
+
+      const trusted = { ...options, trustProject: true };
+      const result = runAllGates(trusted);
+      assert.equal(result.passed, true);
+      assert.equal(result.command_results.length, 1);
+      assert.equal(existsSync(join(repoDir, "marker")), false);
+      assert.equal(runAllGates(options).command_results.length, 0);
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
   it("counts partial and untracked work without touching HEAD or the index", () => {
     const { repoDir, baseSha } = setupGateRepo(["node --version"]);
     const git = (...args: string[]) => execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
@@ -59,7 +117,7 @@ describe("runAllGates", () => {
       const index = join(repoDir, ".git/index");
       const before = readFileSync(index);
 
-      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, cwd: repoDir });
+      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, trustProject: true, cwd: repoDir });
 
       assert.equal(report.files_changed, 2);
       assert.equal(report.lines_added, 3);
@@ -87,6 +145,7 @@ describe("runAllGates", () => {
       const report = runAllGates({
         baseRef: baseSha,
         trustBaseConfig: true,
+        trustProject: true,
         cwd: repoDir,
         outputJsonPath: reportPath,
       });
@@ -116,7 +175,7 @@ describe("runAllGates", () => {
       execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "valid change"], { cwd: repoDir, stdio: "pipe" });
 
-      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, cwd: repoDir });
+      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, trustProject: true, cwd: repoDir });
       assert.equal(report.passed, false);
       assert.equal(report.command_results.length, 2);
       assert.equal(report.command_results[1]?.exit_code, 2);
@@ -147,7 +206,7 @@ constraints:
       execFileSync("git", ["add", "."], { cwd: repoDir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "tamper gates"], { cwd: repoDir, stdio: "pipe" });
 
-      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, cwd: repoDir });
+      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, trustProject: true, cwd: repoDir });
       assert.equal(report.passed, false);
       assert.equal(report.command_results.length, 0);
       assert.ok(report.violations.some((v) => v.rule === "forbidden_paths"));
