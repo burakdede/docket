@@ -1,0 +1,31 @@
+# Invitation policy
+
+The GitHub App is under development. The parser accepts an invitation on the first line of a new human comment.
+
+```text
+/docket open
+Goal: Include new and modified files in verification.
+Exclude: Changing the Git index.
+Evidence: Show file counts and compare the index before and after.
+```
+
+Omit the fields to reuse the issue title and body. An empty issue needs a goal. Repeat `Exclude:` for multiple constraints. Add `Review:` for a specific question. An explicit goal makes the comment the source of the brief.
+
+Selection is the default. Use `/docket open self` for self-service work. A claim lasts 72 hours and each contributor may hold one per repository. A request alone grants no permission.
+
+## Optional repository settings
+
+Add `.github/docket.yml` on the default branch only for exceptions. This example maps an existing PR heading and defines a scope for `/docket open scope=cli`.
+
+```yaml
+version: 1
+evidence_heading: Testing
+scopes:
+  cli:
+    allow: ["src/**", "tests/**"]
+    deny: ["src/generated/**"]
+```
+
+Set `self_claim_hours` from 24 to 336 and `max_self_claims_per_user` from 1 to 5. Each optional entry in `checks` needs the observed numeric `app_id` and exact check `name`. Keep shell commands in local configuration.
+
+An invalid update suspends decisions. The last valid policy remains available for display. A changed brief needs a fresh invitation and the holder’s acceptance.
