@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const fs = require("node:fs");
-const state = JSON.parse(fs.readFileSync("state.json"));
+const store = process.env.FIXTURE_STATE || "state.json";
+const state = JSON.parse(fs.readFileSync(store));
 const args = process.argv.slice(2);
 const method = args[args.indexOf("--method") + 1];
 const path = args.find((value) => value.startsWith("repos/"))?.split("?")[0].slice("repos/acme/project".length);
@@ -9,7 +10,8 @@ const date = "2026-01-03T00:00:00Z";
 const bot = { id: 41898282, login: "github-actions[bot]", type: "Bot" };
 const query = args.find((arg) => arg.startsWith("query="));
 let result;
-if (query) {
+if (args.includes("user")) result = actor;
+else if (query) {
   const number = query.includes("closedByPullRequestsReferences") ? 87 : 42;
   const nodes = !state.linked || query.includes("DISCONNECTED_EVENT") ? [] :
     [{ number, repository: { nameWithOwner: "acme/project" } }];
@@ -17,6 +19,7 @@ if (query) {
 } else if (method === "GET") {
   result = {
     "": { id: 123, private: false, default_branch: "main" },
+    "/commits/main": { sha: state.base },
     "/git/trees/main": { tree: [], truncated: false },
     "/collaborators/sam/permission": { permission: "write", user: state.owner },
     "/issues/42": { title: "Count files", body: "Include staged files", state: "open", assignees: [actor] },
@@ -51,7 +54,7 @@ if (query) {
     labels.splice(index, 1);
   } else if (path.endsWith("/labels")) labels.push(state.labels.find((item) => item.name === data.labels[0]));
   else process.exit(1);
-  fs.writeFileSync("state.json", JSON.stringify(state));
+  fs.writeFileSync(store, JSON.stringify(state));
   result = {};
 }
 console.log(JSON.stringify(result));
