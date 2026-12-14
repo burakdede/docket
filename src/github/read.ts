@@ -66,7 +66,13 @@ export function githubReader(repository: string, request = api, links = relation
     const events = z.array(event).parse(request(`${path}/events?per_page=100`, true));
     const closed = events.filter((entry) => entry.event === "closed").at(-1);
     const humans = current.assignees.filter((user) => user.type === "User");
-    const holder = humans[0];
+    const delegates = current.assignees.filter((user) => user.type === "Bot");
+    const lastHuman = events.findLast((event) => event.event === "assigned" && event.assignee?.type === "User");
+    const delegate = delegates.length === 1 ? delegates[0] : undefined;
+    const handoff = delegate && events.findLast((event) =>
+      event.event === "assigned" && event.assignee?.id === delegate.id);
+    const sponsor = handoff && lastHuman && handoff.created_at >= lastHuman.created_at ? lastHuman.assignee : null;
+    const holder = humans[0] ?? sponsor;
     const assignment = events.filter((entry) => entry.event === "assigned" && entry.assignee?.id === holder?.id).at(-1);
     const previous = findCard(comments, number)?.data;
     const invitation = replay({
@@ -102,6 +108,15 @@ export function githubReader(repository: string, request = api, links = relation
       if (previous.source_id > invitation.sourceId || (!republished && different) ||
           (requiresAcceptance && invitation.grant && !accepted)) invitation.changed = true;
     }
+    const choice = pulls.find((pull) => pull.number === invitation.confirmedPrimary);
+    const confirmed = !!choice?.hosted && !!invitation.confirmedAt &&
+      choice.created <= invitation.confirmedAt && (!delegate || choice.authorId === delegate.id) &&
+      (!previous?.primary_id || previous.primary_pr !== choice.number ||
+        (previous.primary_id === choice.id && previous.author_id === choice.authorId));
+    if (choice?.hosted && !confirmed) invitation.confirmedPrimary = undefined;
+    if (!humans.length && sponsor && confirmed && invitation.grant?.holder.id === sponsor.id) {
+      invitation.grant.kind = "select";
+    }
     const grant = invitation.grant;
     const primary = previous && pulls.find((pr) => pr.id === previous.primary_id &&
       pr.number === previous.primary_pr && pr.authorId === previous.author_id);
@@ -112,7 +127,8 @@ export function githubReader(repository: string, request = api, links = relation
       ? { id: primary.id, authorId: primary.authorId, sponsorId: grant.holder.id } : null;
     const ownership = resolveOwnership({
       ...invitation, assignees: humans, mode: invitation.brief.mode, pulls, now: Date.now(),
-      current: Date.now() - observedAt <= 60_000 && humans.length === current.assignees.length,
+      current: Date.now() - observedAt <= 60_000 && (humans.length === current.assignees.length ||
+        (confirmed && humans.length + 1 === current.assignees.length && !!delegate)),
       retired: invitation.retired || current.state === "closed", binding,
     });
     const facts = describeIssue({

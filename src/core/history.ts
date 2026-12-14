@@ -20,6 +20,7 @@ export interface Invitation {
   retired: boolean;
   grant: Grant | null;
   confirmedPrimary?: number;
+  confirmedAt?: number;
 }
 
 export interface History {
@@ -89,6 +90,7 @@ export function replay(history: History): Invitation | undefined {
         retired: false,
         grant,
         confirmedPrimary: active ? prior.confirmedPrimary : undefined,
+        confirmedAt: active ? prior.confirmedAt : undefined,
       };
       continue;
     }
@@ -108,7 +110,10 @@ export function replay(history: History): Invitation | undefined {
         break;
       }
       case "primary":
-        if (state.grant && !state.changed) state.confirmedPrimary = command.number;
+        if (state.grant && !state.changed && at >= state.grant.since) {
+          state.confirmedPrimary = command.number;
+          state.confirmedAt = at;
+        }
         break;
       case "release":
         if (command.reason && state.grant?.kind !== "native") {
