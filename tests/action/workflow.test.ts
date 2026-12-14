@@ -23,3 +23,12 @@ it("keeps all mutations in the resolved issue queue without a fork checkout", ()
   assert.equal(reconcile.steps[0].with.issue, "${{ matrix.issue }}");
   assert.doesNotMatch(source, /actions\/checkout|run: |head\.ref|secrets\./);
 });
+
+it("isolates untrusted pull request signals from the default branch writer", () => {
+  const signal = parse(readFileSync("templates/docket_signal.yml", "utf8"));
+  const writer = parse(readFileSync("templates/docket.yml", "utf8"));
+  assert.deepEqual(signal.permissions, {});
+  assert.deepEqual(signal.jobs.signal.steps, [{ run: 'echo "Refresh linked Docket issues"' }]);
+  assert.deepEqual(writer.on.workflow_run, { workflows: [signal.name], types: ["completed"] });
+  assert.equal(writer.on.pull_request_target, undefined);
+});

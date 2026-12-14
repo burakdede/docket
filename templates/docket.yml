@@ -4,8 +4,9 @@ on:
     types: [created, edited, deleted]
   issues:
     types: [assigned, unassigned, edited, closed, reopened]
-  pull_request_target:
-    types: [opened, edited, reopened, closed, synchronize, ready_for_review, converted_to_draft]
+  workflow_run:
+    workflows: [Docket PR signal]
+    types: [completed]
   check_run:
     types: [completed]
   push:
