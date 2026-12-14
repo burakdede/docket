@@ -35,27 +35,13 @@ Exit 4 means a policy or command failed. Exit 6 means commands await approval. W
 
 ## `docket grab`
 
-The legacy agent flow can push a branch. Use manual review while the new ownership checks are in development.
+Run `docket grab owner/repo#42` to check ownership. An available invitation receives a claim request. Wait for confirmation and check `docket inspect owner/repo#42`. An assigned issue opens a local workspace. If a PR already exists, continue there.
 
-```bash
-docket grab <issue> --trust-project [--agent claude|codex] [--max-turns <n>] [-y, --yes]
-```
-
-`<issue>` accepts `owner/repo#42`, `#42` (auto-resolved from local `upstream`/`origin` git remote), or a full GitHub issue URL.
-
-1. Fast-fail checks issue labels (`agent-ready`) and bot-verified lease state (`user.id === 41898282`).
-2. Posts `/claim` and polls with stepped backoff until `github-actions[bot]` confirms the lease.
-3. Updates bare mirror (`~/.docket/mirrors`), creates isolated `git worktree` (`~/.docket/workspaces`), and hides `.docket/` via `--git-common-dir` `info/exclude`.
-4. Runs `setup.install_command` and executes up to **3 attempts** (initial + 2 self-correction retries) with `<untrusted_issue_spec>` isolation.
-5. Displays colorized `git diff --stat` and prompts `[y/N]` (unless `-y, --yes`) before committing, pushing with `--force-with-lease`, and opening the PR with `Closes #<num>` and `Assisted-by` trailers.
+Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. Allow one correction after a failed verification command. Review the patch yourself. Grab never pushes a branch or opens a PR.
 
 ## `docket release`
 
-```bash
-docket release <issue>
-```
-
-Accepts `owner/repo#42`, `#42`, or a full GitHub issue URL. Posts `/release` on the issue and keeps the local worktree. Preparing the same issue again resumes its branch.
+Run `docket release owner/repo#42` before a PR binds. A pending release returns exit 5 until you can confirm it with inspect. Native assignments stay in GitHub. All local files stay in place.
 
 ## `docket clean`
 
