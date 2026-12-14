@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildAgentInvocation,
-  CLAUDE_ALLOWED_TOOLS,
   compileTaskPrompt,
   runAgent,
 } from "../../src/agent/adapters.js";
@@ -72,21 +71,21 @@ describe("compileTaskPrompt", () => {
 });
 
 describe("buildAgentInvocation & runAgent", () => {
-  it("constructs claude and codex CLI invocations with allowlist and turn caps", () => {
+  it("constructs claude and codex CLI invocations with native permissions and structured output", () => {
     const claude = buildAgentInvocation({
       agent: "claude",
       taskPath: "/tmp/TASK.md",
-      maxTurns: 15,
+      maxTurns: 15, outputDir: "/tmp",
     });
     assert.equal(claude.cmd, "claude");
-    assert.ok(claude.args.includes("--allowedTools"));
-    assert.ok(claude.args.includes(CLAUDE_ALLOWED_TOOLS.join(",")));
+    assert.ok(!claude.args.includes("--allowedTools"));
+    assert.ok(claude.args.includes("--json-schema"));
     assert.ok(claude.args.includes("--max-turns"));
     assert.ok(claude.args.includes("15"));
 
-    const codex = buildAgentInvocation({ agent: "codex", taskPath: "/tmp/TASK.md" });
+    const codex = buildAgentInvocation({ agent: "codex", outputDir: "/tmp", taskPath: "/tmp/TASK.md" });
     assert.equal(codex.cmd, "codex");
-    assert.deepEqual(codex.args.slice(0, 2), ["exec", "--full-auto"]);
+    assert.deepEqual(codex.args.slice(0, 3), ["exec", "--sandbox", "workspace-write"]);
   });
 
   it("throws descriptive error when agent exits non-zero or times out", () => {
@@ -114,4 +113,28 @@ describe("buildAgentInvocation & runAgent", () => {
       /codex exited with status timeout/
     );
   });
+});
+
+it("requires a separate final report and refuses missing capabilities", () => {
+  const answer = { result: "Changed", observations: ["0 to 2"], checks: [], limitations: ["No tests"] };
+  for (const agent of ["codex", "claude"] as const) {
+    let help = "--output-format --json-schema --sandbox --json --output-schema --output-last-message";
+    let valid = true;
+    const spawnFn = ((_cmd: string, args: string[]) => {
+      if (args.includes("--help")) return { status: 0, stdout: help };
+      if (args.includes("--version")) return { status: 0, stdout: "1.2" };
+      const body = valid ? answer : { result: "success" };
+      if (agent === "codex") {
+        writeFileSync(args[args.indexOf("--output-last-message") + 1]!, JSON.stringify(body));
+        return { status: 0, stdout: '{"event":"done"}' };
+      }
+      return { status: 0, stdout: JSON.stringify({ is_error: false, structured_output: body }) };
+    }) as unknown as typeof spawnSync;
+    const run = () => runAgent({ agent, worktreePath: ".", taskPath: "task", spawnFn });
+    assert.deepEqual(run().report, answer);
+    valid = false;
+    assert.throws(run, /invalid agent report/);
+    help = "";
+    assert.throws(run, /Unsupported/);
+  }
 });

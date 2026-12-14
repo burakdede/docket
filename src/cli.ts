@@ -446,7 +446,7 @@ export interface GrabDeps {
   loadGateConfig: typeof loadGateConfig;
   installDeps: (cmd: string, cwd: string) => void;
   compileTaskPrompt: typeof compileTaskPrompt;
-  runAgent: typeof runAgent;
+  runAgent: (params: Parameters<typeof runAgent>[0]) => void;
   stageUntracked: (worktreePath: string) => void;
   runAllGates: (options: Parameters<typeof runAllGates>[0]) => GateReport;
   getDiffSummaryForReview: typeof getDiffSummaryForReview;
