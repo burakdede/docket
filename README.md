@@ -25,6 +25,12 @@ The sample measures assignment notices and overlap. It cannot tell us who used A
 
 </details>
 
+**Watch issue #41 go from a maintainer’s invitation to a contributor’s work list.**
+
+![Terminal recording of a maintainer inviting help on issue #41 and a contributor checking the scope and ownership before claiming it.](./docs/invitation.gif)
+
+[Check live availability](https://github.com/burakdede/docket/issues/41#issuecomment-7717103546) · [Terminal recording](./docs/invitation.cast) · [Try it yourself](#try-the-cli-on-a-live-issue)
+
 ## For maintainers
 
 Start with one fix you have time to review. Your repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing CI, templates, and merge rules. You need no server or Docket account.
@@ -36,18 +42,22 @@ docket init --dry-run
 docket init
 ```
 
-**2. Invite help.** Suppose verification reports zero changed files even when you edit one file and add another. Post this comment on the issue.
+**2. Publish a task.** Open a GitHub issue with a reproducible problem and acceptance criteria. Take [Docket’s own issue #41](https://github.com/burakdede/docket/issues/41). `docket preview` flags two people working on the same issue only while both PRs are open. Once they close, the report can’t distinguish parallel work from a contributor picking up an abandoned fix.
+
+We linked two real PR pairs and the tests to extend. Then we [posted this comment](https://github.com/burakdede/docket/issues/41#issuecomment-7717094133) to let one volunteer claim the work.
 
 ```text
-/docket open
-Goal: Count local file changes
-Exclude: Changing the index
-Evidence: Show both counts
+/docket open self
+Goal: Find past PR overlap by issue
+Exclude: Changing current counts or adding API calls
+Evidence: Show both timelines and the regression test
 ```
 
-Wait for the [issue card](https://github.com/burakdede/docket-demo/issues/1), then assign one volunteer in GitHub. The same card updates to show the owner.
+Docket adds `docket:available`. The first confirmed claimant gets 72 hours by default to open a linked PR. To choose the contributor yourself, use `/docket open` and assign them in GitHub.
 
-**3. Review the fix.** Filter PRs by `docket:review`. The [review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) separates the author’s observations from configured checks on the latest commit. For this fix, check both the file count and whether staged changes survived.
+**3. Review the result.** A passing test should distinguish [two sequential attempts](./docs/pr_sample.md#missing-assignment) from [two overlapping PRs](./docs/pr_sample.md#parallel-work), even after all four close. Check that the existing count of currently open conflicts stays at zero in both fixtures.
+
+Filter PRs by `docket:review`. [This review card from a separate demo](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) shows how Docket separates author observations from configured checks.
 
 <details>
 <summary><strong>Who acts next? Read the PR labels</strong></summary>
@@ -120,16 +130,16 @@ If ownership is unclear, stop and ask the maintainer. The [Docket skill](./skill
 <details>
 <summary><strong>Prepare a fix locally and preview a draft PR</strong></summary>
 
-For an issue assigned to you, replace the example repository and issue number. Run the first command, then switch to the workspace it prints.
+Only after the card confirms you own #41, run the following command and switch to the workspace it prints.
 
 ```sh
-docket grab owner/repo#42
+docket grab burakdede/docket#41
 ```
 
-Make your edits. Verify the patch with your own observation, then preview the submission.
+Make your edits. Replace the sample observation with your actual result, then preview the submission.
 
 ```sh
-docket verify --evidence "0 → 2"
+docket verify --evidence "0 sequential, 1 parallel"
 docket submit --json
 ```
 
@@ -137,44 +147,37 @@ If checks need approval, review the commands before repeating [verify](./docs/co
 
 </details>
 
-**3. Open one PR.** Follow the project’s template and disclosure rules. Link the issue and include your observations under `## Evidence` or the [configured heading](./docs/invitations.md#optional-repository-settings). Here’s an example for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
+**3. Open one PR.** Follow the project’s template and disclosure rules. Link the issue and report actual results under `## Evidence` or the [configured heading](./docs/invitations.md#optional-repository-settings). For #41, this is the expected behavior to test.
 
 ```markdown
-Fixes #1
+Fixes #41
 
 ## Evidence
-Files: 1 edited, 1 new
-Before: 0 counted
-After: 2 counted
-Git index: unchanged
+After both PRs close:
+- Sequential pair: 0 overlaps
+- Parallel pair: 1 overlap
+- Current conflicts: 0 for each
 ```
+
+Include the failing test before the fix, the passing run afterward, and the JSON for both cases. If a check fails, say so.
 
 After feedback, update the same PR and explain what changed. If the owner or scope changes, confirm the new brief before continuing.
 
 ## Try the CLI on a live issue
 
-[Install the CLI](./docs/maintainers.md#install) and sign in with `gh auth login`. These commands list invitations and check whether you can start work. They leave the demo untouched.
+[Install the CLI](./docs/maintainers.md#install) and sign in with `gh auth login`. These commands only read GitHub.
 
 ```sh
-repo=burakdede/docket-demo
-docket list "$repo"
-docket inspect "$repo#1" --json
+repo=burakdede/docket
+docket list "$repo" --state available
+docket inspect "$repo#41" --json
 ```
 
-The owner’s response includes these fields.
+The [recording](./docs/invitation.cast) uses one account in both roles and shortens idle time. Replay it locally with `asciinema play docs/invitation.cast`.
 
-```json
-{
-  "issue": 1,
-  "revision": 2,
-  "state": "bound",
-  "holder_login": "burakdede",
-  "primary_pr": 3,
-  "action": "RESUME"
-}
-```
+At recording time, [#41](https://github.com/burakdede/docket/issues/41) was available. `ASK` means request the claim and wait. Start only when a fresh check shows `START` for your account.
 
-**Why RESUME?** Issue #1 already has [PR #3](https://github.com/burakdede/docket-demo/pull/3). The owner continues there. If you’re signed in as someone else, expect **OTHER**. You can review that PR or pick another issue.
+If the issue has since been claimed, `OTHER` points you to someone else’s work. If you already have a linked PR, `RESUME` means continue there. [All decisions](./docs/invitations.md#agent-handoff)
 
 ## Guides
 

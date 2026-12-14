@@ -33,7 +33,7 @@ The [PR signal](../templates/docket_signal.yml) has no token permissions. The [w
 
 Check assignees and linked PRs for overlap. For a wider sample, [preview recent contributions](./commands.md#docket-preview). Pick a small issue and [post the brief](../README.md#for-maintainers). Assign one person after agreeing on an approach.
 
-Review the reported result against the diff and current CI. For the file-count example, check whether partially staged files survive. Request changes on the same PR. If a force push makes the previous comparison unavailable, review the full diff.
+Review the reported result against the diff and current CI. For [issue #41](https://github.com/burakdede/docket/issues/41), check that sequential attempts stay out of the overlap report even when both PRs target the same issue. Request changes on the same PR. If a force push makes the previous comparison unavailable, review the full diff.
 
 ## Review queue
 
