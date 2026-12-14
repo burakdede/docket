@@ -4,6 +4,7 @@ import { githubReader } from "../github/read.js";
 import { relationships } from "../github/relationships.js";
 import { projectIssue, publisher, WriteError } from "./project.js";
 import { projectReview } from "./review.js";
+import { adjudicate } from "./claims.js";
 import { route } from "./route.js";
 
 try {
@@ -15,7 +16,7 @@ try {
     const number = z.coerce.number().int().positive().parse(process.env.INPUT_ISSUE);
     if (!issues.includes(number)) throw new Error("Unrelated issue");
     const source = githubReader(repository);
-    const snapshot = source.inspect(number);
+    const snapshot = adjudicate(source, number, process.env.GITHUB_EVENT_NAME === "issue_comment" ? payload : null);
     if (snapshot) {
       const publish = publisher(repository);
       projectIssue(snapshot, publish);

@@ -16,7 +16,7 @@ it("keeps all mutations in the resolved issue queue without a fork checkout", ()
   assert.equal(reconcile.strategy.matrix.issue, "${{ fromJSON(needs.route.outputs.issues) }}");
   assert.deepEqual(reconcile.concurrency, { group: "docket-issue-${{ matrix.issue }}", queue: "max" });
   assert.equal(workflow.concurrency.queue, "max");
-  assert.match(workflow.concurrency.group, /docket claim/);
+  assert.match(workflow.concurrency.group, /docket/);
   assert.equal(route.steps.length, 1);
   assert.equal(reconcile.steps.length, 1);
   assert.equal(route.steps[0].uses, "burakdede/docket@DOCKET_SHA");

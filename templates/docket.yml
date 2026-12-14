@@ -22,7 +22,7 @@ permissions:
   checks: read
 
 concurrency:
-  group: docket-${{ startsWith(github.event.comment.body, '/docket claim') && 'claims' || github.run_id }}
+  group: docket-${{ startsWith(github.event.comment.body, '/docket') && 'claims' || github.run_id }}
   queue: max
 
 jobs:

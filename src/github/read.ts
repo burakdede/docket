@@ -58,7 +58,7 @@ export function githubReader(repository: string, request = api, links = relation
     return permissions.get(actor.id)!;
   }
 
-  function inspect(number: number) {
+  function inspect(number: number, approvedClaim?: number) {
     const observedAt = Date.now();
     const path = `${root}/issues/${id.parse(number)}`;
     const current = issue.parse(request(path));
@@ -68,7 +68,10 @@ export function githubReader(repository: string, request = api, links = relation
     const humans = current.assignees.filter((user) => user.type === "User");
     const holder = humans[0];
     const assignment = events.filter((entry) => entry.event === "assigned" && entry.assignee?.id === holder?.id).at(-1);
+    const previous = findCard(comments, number)?.data;
     const invitation = replay({
+      claimId: approvedClaim ?? previous?.claim_id,
+      boundHolder: previous?.primary_id ? previous.holder_id ?? undefined : undefined,
       ...current, comments, policy, mayManage,
       closedAt: closed ? Date.parse(closed.created_at) : 0,
       assigned: holder ? nativeGrant(holder, assignment ? Date.parse(assignment.created_at) : observedAt) : null,
@@ -88,7 +91,6 @@ export function githubReader(repository: string, request = api, links = relation
           target?.number === number && target.repository.nameWithOwner.toLowerCase() === repository.toLowerCase(),
       };
     });
-    const previous = findCard(comments, number)?.data;
     if (previous) {
       const republished = invitation.sourceId > previous.source_id;
       const different = previous.contract_hash !== invitation.brief.digest;
@@ -116,7 +118,7 @@ export function githubReader(repository: string, request = api, links = relation
     const facts = describeIssue({
       ...invitation, number, repositoryId: meta.id, ownership, pulls, observedAt,
     });
-    return { facts, invitation, comments, pulls, ownership };
+    return { facts, invitation, comments, pulls, ownership, throughClaim: previous?.through_claim ?? 0 };
   }
 
   return { inspect, policy, managedIssues: links.managedIssues };

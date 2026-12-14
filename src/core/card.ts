@@ -4,6 +4,8 @@ import type { Comment } from "./history.js";
 const metadata = z.object({
   version: z.literal(1),
   issue: z.int().positive(),
+  claim_id: z.int().positive().optional(),
+  through_claim: z.int().nonnegative().optional(),
   source_id: z.int().positive(),
   pending_acceptance: z.boolean(),
   revision: z.int().positive(),

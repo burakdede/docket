@@ -53,3 +53,9 @@ Only `START` and `RESUME` permit work after a user request. `ASK` means request 
 ## Refresh after CI
 
 For checks produced by GitHub Actions, add the exact CI workflow name alongside `Docket PR signal` under `on.workflow_run.workflows` in the generated Docket workflow. Keep the writer itself out of this list. Each completion triggers a fresh check of the PR head. A missing check moves to attention on the first refresh at least 30 minutes after Docket saw that head.
+
+## Temporary claims
+
+Reply with `/docket claim` on an available issue. Wait for your name and UTC deadline on the card. Before expiry and before a PR binds, use `/docket renew` once or `/docket release` to return the issue. A repeated claim keeps its original deadline.
+
+Repository commands queue before issue updates. GitHub edits, other bots and queue limits can still interrupt coordination. Check current assignments and linked work before starting. Docket never removes an assignee. [How claims are stored](./adr/0004-temporary-claims.md)
