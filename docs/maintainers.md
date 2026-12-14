@@ -16,3 +16,16 @@ Keep existing workspaces and leases until you’ve confirmed who owns each open 
 ## Distribution
 
 Use the [local build](../README.md#local-development). Release CI checks the tag and package without publishing.
+
+## Review queue
+
+The queue identifies who can act next. Filter open PRs with `is:pr is:open label:"docket:review"`.
+
+| Label | Next step |
+| --- | --- |
+| `docket:attention` | Resolve conflicting ownership, incomplete data or blocked approval. |
+| `docket:author` | Address feedback, scope, missing evidence or a failed check. |
+| `docket:checking` | Wait for configured CI on this commit. |
+| `docket:review` | Review the patch and decide whether the evidence is convincing. |
+
+A check counts only when the name, provider and current head SHA match. Investigate missing signals or blocked approval after 30 minutes. Follow up after 14 days of author inactivity on requested changes. Time waiting for a reviewer never expires ownership.
