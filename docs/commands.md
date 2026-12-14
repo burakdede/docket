@@ -2,6 +2,8 @@
 
 All commands support `--help` and respect `NO_COLOR` / non-TTY environments.
 
+When using `--json`, read the exit status and the single JSON object together. Invalid arguments return exit 2. If GitHub or the workspace is unavailable, exit 5 means stop and refresh before retrying.
+
 ## `docket preview`
 
 Run `docket preview owner/repo` with an authenticated GitHub CLI before adding the workflow. It reads the 50 newest public PRs, including drafts. Change the sample with `--limit` or inspect links, dates, authors, assignments and CI metadata with `--json`.

@@ -7,7 +7,7 @@ import { api, githubReader } from "./read.js";
 const repositoryName = z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/);
 const viewer = z.object({ id: z.int().positive() });
 
-function stop(json: boolean, status: number, reason: string) {
+export function stop(json: boolean, status: number, reason: string) {
   process.exitCode = status;
   if (json) console.log(JSON.stringify({ action: "STOP", reason }));
   else console.error(reason);

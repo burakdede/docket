@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -7,6 +7,31 @@ import { describe, it } from "node:test";
 import type { GateReport } from "../../src/gate/runner.js";
 
 describe("E2E build, packaging, and CLI smoke tests", () => {
+  it("returns a single safe JSON decision on input and runtime failures", () => {
+    const cli = join(process.cwd(), "dist/cli.js");
+    const dir = mkdtempSync(join(tmpdir(), "docket-errors-"));
+    try {
+      const cases: [string[], number][] = [
+        [["preview", "invalid"], 2],
+        [["preview", "owner/project"], 5],
+        [["inspect"], 2],
+        [["verify", "--base", "private-value"], 5],
+      ];
+      for (const [args, code] of cases) {
+        const result = spawnSync(process.execPath, [cli, ...args, "--json"], {
+          cwd: dir, env: { PATH: dir }, encoding: "utf8",
+        });
+        assert.equal(result.status, code, args.join(" "));
+        const decision = JSON.parse(result.stdout);
+        assert.equal(decision.action, "STOP");
+        assert.ok(decision.reason);
+        assert.doesNotMatch(result.stdout + result.stderr, /private-value/);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("bundles dist/cli.js with shebang and clean npm pack contents", () => {
     const cliPath = join(process.cwd(), "dist/cli.js");
     assert.ok(existsSync(cliPath), "dist/cli.js must exist after npm run build");
