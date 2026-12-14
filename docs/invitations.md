@@ -1,6 +1,6 @@
 # Invitation policy
 
-The GitHub App is under development. The parser accepts an invitation on the first line of a new human comment.
+The repository workflow is under development. The parser accepts an invitation on the first line of a new human comment.
 
 ```text
 /docket open

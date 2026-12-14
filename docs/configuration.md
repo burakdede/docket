@@ -52,4 +52,4 @@ constraints:
 - Glob matching uses `picomatch` with `{ dot: true }` so `.github/**` and `.specify/**` are matched consistently across macOS, Linux, and Windows.
 - When `require_tests_modified` is `true`, at least one changed file must match `test_patterns`.
 
-See [Architecture & Security Trust Planes](./architecture.md) for how `.specify/gates.yml` is enforced in CI.
+See [trust boundaries](./architecture.md) before enabling project commands.

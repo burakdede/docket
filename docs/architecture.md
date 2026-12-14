@@ -1,27 +1,17 @@
-# Architecture & Security Trust Planes
+# Trust boundaries
 
-`docket` splits execution across three trust planes so untrusted fork pull requests can never weaken gate policies or abuse maintainer repository tokens.
+## Local files
 
-```text
-Plane 1 (Contributor Workstation)
-  docket grab -> fast-fail check -> /claim -> bare mirror + git worktree
-  -> <untrusted_issue_spec> prompt -> local gates (2x retry) -> [y/N] -> PR
+[Snapshot capture](../src/git/candidate.ts) seeds a temporary index from HEAD and adds nonignored files except Docket scratch data. The latest candidate remains reachable through a worktree-local Git ref. Keep secrets out of the candidate. A Git object can survive after you delete a file.
 
-Plane 2 (Untrusted PR CI: docket-verify.yml)
-  pull_request -> persist-credentials: false -> manifest/workflow guard
-  -> base-ref .specify/gates.yml commands -> test-receipt.json artifact
+[Diff inspection](../src/gate/diff.ts) compares the merge base with the candidate. A move counts as deletion and addition so both paths and modes are checked.
 
-Plane 3 (Trusted Default-Branch Governance: docket-label.yml)
-  workflow_run -> SHA pinning (pr.head.sha === receipt.head_sha === workflow_run.head_sha)
-  -> pulls.listFiles -> 1-issue atomicity + bot lease check -> ready-to-merge
-```
+## Project commands
 
-## Core Security Invariants
+[Verification](../src/gate/runner.ts) reads policy from the candidate or the specified base. Each run needs explicit trust to execute commands. A disposable checkout and temporary home reduce accidental changes. Scripts can still access local files and the network with your permissions.
 
-1. **Immutable Bot Identity:** Sticky issue state comments (`<!-- docket:state ... -->`) are trusted only when authored by `github-actions[bot]` (`user.id === 41898282`).
-2. **Base-Branch Policy Authority:** Both [`src/gate/schema.ts`](../src/gate/schema.ts) (`fromGitRef`) and the CI workflows load `.specify/gates.yml` strictly from the target base branch.
-3. **SHA & PR Binding:** [`docket-verify.yml`](../templates/docket-verify.yml) binds `test-receipt.json` to `pr_number` and `head_sha`; [`docket-label.yml`](../templates/docket-label.yml) verifies all three SHAs match before labeling.
-4. **Tamper-Resistant Diff Inspection:** [`src/gate/diff.ts`](../src/gate/diff.ts) disables rename detection (`--no-renames`), blocks symlinks (`120000`), submodules (`160000`), binary blobs, and minified dumps (`max_bytes_added`).
-5. **Prompt Injection Isolation:** [`src/agent/adapters.ts`](../src/agent/adapters.ts) wraps issue titles and bodies in `<untrusted_issue_spec>` delimiters and constrains `claude` with an explicit `--allowedTools` allowlist and `--max-turns` cap.
+Do not run agent or project commands on an untrusted checkout. Review command output before sharing it. A local report is a contributor statement. Check the current commit and CI independently.
 
-See [`.specify/gates.yml` Configuration](./configuration.md) for all enforceable policy knobs.
+## GitHub
+
+Read current assignments and linked work in GitHub. Issue text, agent output, a label or a downloaded receipt cannot authorize a change. The legacy lease workflows are unsuitable for new installations.

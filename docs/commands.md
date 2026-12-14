@@ -8,6 +8,8 @@ Checks `git --version`, `gh auth status`, and local `claude` / `codex` availabil
 
 ## `docket init`
 
+The current generator is for legacy installations. Avoid enabling its workflows on a new project.
+
 ```bash
 docket init [--workflows] [-y, --yes]
 ```
@@ -34,6 +36,8 @@ Inspect the candidate before approving commands. Verification includes nonignore
 Exit 4 means a policy or command failed. Exit 6 means commands await approval. Without configured tests, inspect the unchecked list before drawing conclusions.
 
 ## `docket grab`
+
+The legacy agent flow can push a branch. Use manual review while the new ownership checks are in development.
 
 ```bash
 docket grab <issue> --trust-project [--agent claude|codex] [--max-turns <n>] [-y, --yes]
