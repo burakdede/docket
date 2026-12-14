@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
+import { parseCommand } from "../core/invitation.js";
+import { findCard } from "../core/card.js";
 import { describeIssue } from "../core/decision.js";
 import { replay, type Comment } from "../core/history.js";
 import { nativeGrant, resolveOwnership, type Pull } from "../core/ownership.js";
@@ -21,7 +23,7 @@ export function api(path: string, paginate = false): unknown {
 const id = z.int().positive();
 const person = z.object({ id, login: z.string().regex(/^[\w.\[\]-]+$/), type: z.string() });
 const timestamp = z.iso.datetime();
-const comment = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
+export const commentSchema = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
 const issue = z.object({
   title: z.string(), body: z.string().nullable(), state: z.enum(["open", "closed"]),
   assignees: z.array(person), pull_request: z.never().optional(),
@@ -56,17 +58,20 @@ export function githubReader(repository: string, request = api, links = relation
     return permissions.get(actor.id)!;
   }
 
-  function inspect(number: number) {
+  function inspect(number: number, approvedClaim?: number) {
     const observedAt = Date.now();
     const path = `${root}/issues/${id.parse(number)}`;
     const current = issue.parse(request(path));
-    const comments: Comment[] = z.array(comment).parse(request(`${path}/comments?per_page=100`, true));
+    const comments: Comment[] = z.array(commentSchema).parse(request(`${path}/comments?per_page=100`, true));
     const events = z.array(event).parse(request(`${path}/events?per_page=100`, true));
     const closed = events.filter((entry) => entry.event === "closed").at(-1);
     const humans = current.assignees.filter((user) => user.type === "User");
     const holder = humans[0];
     const assignment = events.filter((entry) => entry.event === "assigned" && entry.assignee?.id === holder?.id).at(-1);
+    const previous = findCard(comments, number)?.data;
     const invitation = replay({
+      claimId: approvedClaim ?? previous?.claim_id,
+      boundHolder: previous?.primary_id ? previous.holder_id ?? undefined : undefined,
       ...current, comments, policy, mayManage,
       closedAt: closed ? Date.parse(closed.created_at) : 0,
       assigned: holder ? nativeGrant(holder, assignment ? Date.parse(assignment.created_at) : observedAt) : null,
@@ -86,15 +91,34 @@ export function githubReader(repository: string, request = api, links = relation
           target?.number === number && target.repository.nameWithOwner.toLowerCase() === repository.toLowerCase(),
       };
     });
+    if (previous) {
+      const republished = invitation.sourceId > previous.source_id;
+      const different = previous.contract_hash !== invitation.brief.digest;
+      const requiresAcceptance = republished ? different : previous.pending_acceptance;
+      const accepted = comments.some((entry) => entry.id > invitation.sourceId &&
+        entry.user.id === invitation.grant?.holder.id && entry.created_at === entry.updated_at &&
+        parseCommand("created", entry.user.type, entry.body)?.kind === "accept");
+      invitation.revision = Math.max(invitation.revision, previous.revision + (republished && different ? 1 : 0));
+      if (previous.source_id > invitation.sourceId || (!republished && different) ||
+          (requiresAcceptance && invitation.grant && !accepted)) invitation.changed = true;
+    }
+    const grant = invitation.grant;
+    const primary = previous && pulls.find((pr) => pr.id === previous.primary_id &&
+      pr.number === previous.primary_pr && pr.authorId === previous.author_id);
+    const binding = primary && grant && grant.holder.id === previous?.holder_id &&
+      (invitation.confirmedPrimary === primary.number ||
+        (!primary.hosted && primary.authorId === grant.holder.id &&
+          primary.created >= Math.max(invitation.opened, grant.since)))
+      ? { id: primary.id, authorId: primary.authorId, sponsorId: grant.holder.id } : null;
     const ownership = resolveOwnership({
       ...invitation, assignees: humans, mode: invitation.brief.mode, pulls, now: Date.now(),
       current: Date.now() - observedAt <= 60_000 && humans.length === current.assignees.length,
-      retired: invitation.retired || current.state === "closed", binding: null,
+      retired: invitation.retired || current.state === "closed", binding,
     });
     const facts = describeIssue({
       ...invitation, number, repositoryId: meta.id, ownership, pulls, observedAt,
     });
-    return { facts, invitation, comments, pulls, ownership };
+    return { facts, invitation, comments, pulls, ownership, throughClaim: previous?.through_claim ?? 0 };
   }
 
   return { inspect, policy, managedIssues: links.managedIssues };

@@ -9,6 +9,7 @@ export interface Grant {
   since: number;
   expires: number | null;
   renewed: boolean;
+  claimId?: number;
 }
 
 export interface Pull {

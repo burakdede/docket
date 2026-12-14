@@ -31,6 +31,8 @@ export interface History {
   mayManage: (actor: Person) => boolean;
   participant: (login: string) => Person | undefined;
   assigned: Grant | null;
+  claimId?: number;
+  boundHolder?: number;
 }
 
 /** Rebuild from current human comments. Workflow output can suspend a decision but never grant access. */
@@ -45,15 +47,32 @@ export function replay(history: History): Invitation | undefined {
     const at = Date.parse(comment.created_at);
     if (!command || comment.created_at !== comment.updated_at || at <= history.closedAt) continue;
     const actor = comment.user;
+    if (command.kind === "claim" || command.kind === "renew") {
+      if (!state || state.retired) continue;
+      const term = history.policy.self_claim_hours * 3600000;
+      const grant = state.grant;
+      if (command.kind === "claim" && comment.id === history.claimId && !grant &&
+          !state.paused && state.brief.mode === "self") {
+        state.grant = { kind: "self", holder: actor, since: at, expires: at + term,
+          renewed: false, claimId: comment.id };
+      }
+      if (command.kind === "renew" && grant?.kind === "self" && grant.holder.id === actor.id &&
+          !grant.renewed && grant.expires && at < grant.expires && !state.confirmedPrimary &&
+          history.boundHolder !== actor.id) {
+        grant.expires += term;
+        grant.renewed = true;
+      }
+      continue;
+    }
     if (command.kind === "accept") {
       if (state?.grant?.holder.id === actor.id) state.changed = false;
       continue;
     }
-    if (command.kind === "release" && state?.grant?.holder.id === actor.id && !state.confirmedPrimary) {
+    if (command.kind === "release" && state?.grant?.holder.id === actor.id && !state.confirmedPrimary && history.boundHolder !== actor.id) {
       if (state.grant.kind !== "native") state.grant = null;
       continue;
     }
-    if (["claim", "renew", "ready"].includes(command.kind) || !history.mayManage(actor)) continue;
+    if (command.kind === "ready" || !history.mayManage(actor)) continue;
     if (command.kind === "open") {
       const brief = buildBrief(command, history, history.policy);
       const prior: Invitation | undefined = state;
