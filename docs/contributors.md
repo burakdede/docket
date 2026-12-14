@@ -1,48 +1,15 @@
-# Contributor Guide
+# Contribute a fix
 
-`docket` handles issue leasing, isolated worktrees, prompt compilation, local gate verification, and PR creation while keeping you in control of the final diff.
+Read the project’s contribution and security policies first. Use its private reporting process for sensitive issues.
 
-## 1. Prerequisites
+**Before editing**, check the assignee and linked PRs. If the issue is free, propose an approach and wait for confirmation. A copied comment can be stale. Give an agent the same issue, project instructions and limits you would use yourself.
 
-Run `docket doctor` to verify your local environment:
+**Before requesting review**, reproduce the problem where possible. Keep the patch focused. In the existing test section, explain what you observed.
 
-```bash
-docket doctor
-```
+> With one edited file and one untracked test, the count changed from 0 to 2. The index tree stayed identical. I verified this on macOS and haven’t tried Linux.
 
-You need:
-- `git`
-- `gh` authenticated (`gh auth login`)
-- `claude` or `codex` CLI installed
+Link the test or run. State what prevented reproduction if needed. Follow the project’s disclosure and sign-off requirements. Review the full patch before publishing.
 
-## 2. Claim & Implement an `agent-ready` Issue
+**After feedback**, update the same branch and PR. Describe the new observation and request another review. If the brief changed, confirm the new scope first.
 
-```bash
-docket grab owner/repo#42 --agent claude
-# Or inside a cloned repo:
-docket grab #42 --agent claude
-```
-
-Full GitHub issue URLs (`https://github.com/owner/repo/issues/42`) are also supported.
-
-What happens locally:
-1. **Fast-fail pre-check:** Aborts immediately if the issue is not `agent-ready` or is already leased by someone else.
-2. **Atomic lease:** Posts `/claim` and waits for `github-actions[bot]` (`user.id === 41898282`) to confirm the lease.
-3. **Isolated worktree:** Caches a bare mirror under `~/.docket/mirrors` and creates a fresh worktree under `~/.docket/workspaces` (never touching your current working directory).
-4. **Self-correction loop:** Runs your chosen agent up to **3 attempts** (initial + 2 retries), feeding exact gate violations back if a check fails.
-5. **Human `[y/N]` checkpoint:** Displays `git diff --stat` and asks for confirmation before pushing or opening a PR (pass `-y` to skip).
-6. **Transparent disclosure:** Appends `Assisted-by: <agent> via docket` when `disclosure.append_trailer: true`.
-
-## 3. Releasing or Cleaning Up
-
-If you decide not to submit a PR (or decline the `[y/N]` prompt), release the lease so others can claim the issue:
-
-```bash
-docket release owner/repo#42
-```
-
-To clear all cached local worktrees:
-
-```bash
-docket clean
-```
+The [optional CLI](./commands.md#docket-verify) can inspect unpublished changes. Your project’s own CI and review process still apply.
