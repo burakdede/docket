@@ -2,6 +2,12 @@
 
 All commands support `--help` and respect `NO_COLOR` / non-TTY environments.
 
+## `docket preview`
+
+Run `docket preview owner/repo` with an authenticated GitHub CLI before adding the workflow. It reads the 50 newest public PRs, including drafts. Change the sample with `--limit` or inspect links, dates, authors, assignments and CI metadata with `--json`.
+
+Open the linked issues to check overlapping work. A different assignee today cannot tell you who had permission when the PR opened. Incomplete links or assignment lists appear as gaps. Preview writes nothing to GitHub and sends no data to Docket.
+
 ## `docket doctor`
 
 Checks `git --version`, `gh auth status`, and local `claude` / `codex` availability. Exits `1` if `git`, `gh`, or both coding agents are missing.
@@ -90,3 +96,7 @@ docket inspect owner/repo#42 --format markdown
 ```
 
 List reads issues with Docket status labels. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+
+## Local agent results
+
+Docket checks client capabilities before sending a task. Codex uses a workspace-write sandbox and a separate final answer file. Claude Code uses structured output with its existing tool permissions. A missing or malformed answer stops the run. Review the working tree even after an interruption. Reported checks are contributor statements.

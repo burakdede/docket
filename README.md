@@ -8,7 +8,7 @@ Each repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). 
 
 ## Start with one issue
 
-Choose a fix you’re ready to review. Check for an existing PR, then leave a short brief.
+Use the optional [read-only preview](./docs/commands.md#docket-preview) to find overlapping PRs. Choose a fix you’re ready to review. Check for an existing PR, then leave a short brief.
 
 > **Goal** — Count new and modified files in local verification.
 >
