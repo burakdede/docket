@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
 import { installWorkflows } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
@@ -169,6 +170,27 @@ Examples:
     );
 
   program
+    .command("preview <repository>")
+    .description("Inspect recent GitHub PRs without installing Docket")
+    .option("--limit <count>", "Maximum recent PRs", "50")
+    .option("--json", "Print the sample and findings")
+    .action((repository: string, opts: { limit: string; json?: boolean }) => {
+      const limit = Number(opts.limit);
+      if (!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository) || !Number.isSafeInteger(limit) || limit < 1) {
+        process.exitCode = 2;
+        console.error("Expected owner/repo and a positive integer limit.");
+        return;
+      }
+      try {
+        const report = preview(repository, limit);
+        console.log(opts.json ? JSON.stringify(report) : formatPreview(report));
+      } catch {
+        process.exitCode = 5;
+        console.error("Cannot read the public repository. Check gh authentication and retry.");
+      }
+    });
+
+  program
     .command("doctor")
     .description("Verify git, gh CLI authentication, and local coding agent availability")
     .action(() => {
@@ -324,7 +346,7 @@ export interface GrabDeps {
   loadGateConfig: typeof loadGateConfig;
   installDeps: (cmd: string, cwd: string) => void;
   compileTaskPrompt: typeof compileTaskPrompt;
-  runAgent: typeof runAgent;
+  runAgent: (params: Parameters<typeof runAgent>[0]) => void;
   stageUntracked: (worktreePath: string) => void;
   runAllGates: (options: Parameters<typeof runAllGates>[0]) => GateReport;
   getDiffSummaryForReview: typeof getDiffSummaryForReview;

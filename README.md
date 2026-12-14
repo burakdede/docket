@@ -8,7 +8,7 @@ Each repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). 
 
 ## Start with one issue
 
-[Install the workflows](./docs/maintainers.md#install) with `docket init`. Choose a fix you’re ready to review. Check for an existing PR, then post this issue comment.
+Use the [read-only preview](./docs/commands.md#docket-preview) to find overlapping PRs. [Install the workflows](./docs/maintainers.md#install) with `docket init`. Choose a fix you’re ready to review. Check for an existing PR, then post this issue comment.
 
 ```text
 /docket open

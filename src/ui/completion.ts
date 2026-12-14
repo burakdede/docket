@@ -14,7 +14,7 @@ _docket_completions() {
   COMPREPLY=()
   cur="\${COMP_WORDS[COMP_CWORD]}"
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
-  commands="doctor init verify grab release clean completion"
+  commands="preview doctor init verify grab release clean completion"
 
   if [[ \${COMP_CWORD} -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "\${commands} --help --version" -- "\${cur}") )
@@ -56,6 +56,7 @@ complete -F _docket_completions docket
 _docket() {
   local -a commands
   commands=(
+    'preview:Inspect recent PRs without installation'
     'doctor:Verify git, gh CLI auth, and local coding agent availability'
     'init:Scaffold .specify/gates.yml and .specify/memory/constitution.md'
     'verify:Run deterministic diff and test gates against a base git ref'
@@ -98,6 +99,7 @@ _docket "$@"
     case "fish":
       return `# fish completion for docket
 complete -c docket -f
+complete -c docket -n '__fish_use_subcommand' -a 'preview' -d 'Inspect recent PRs without installation'
 complete -c docket -n '__fish_use_subcommand' -a 'doctor' -d 'Verify git, gh CLI auth, and local coding agents'
 complete -c docket -n '__fish_use_subcommand' -a 'init' -d 'Scaffold .specify/gates.yml and constitution.md'
 complete -c docket -n '__fish_use_subcommand' -a 'verify' -d 'Run deterministic diff and test gates'
