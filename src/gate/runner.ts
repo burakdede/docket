@@ -1,3 +1,4 @@
+import { captureCandidate } from "../git/candidate.js";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { evaluateDiffPolicy, inspectGitDiff, type GateViolation } from "./diff.js";
@@ -34,12 +35,8 @@ export function runAllGates(options: {
     cwd: options.cwd,
   });
 
-  const headSha = spawnSync("git", ["rev-parse", "HEAD"], {
-    cwd: options.cwd,
-    encoding: "utf8",
-  }).stdout.trim();
-
-  const entries = inspectGitDiff(options.baseRef, options.cwd);
+  const candidate = captureCandidate(options.cwd);
+  const entries = inspectGitDiff(options.baseRef, options.cwd, candidate.commit);
   const violations = evaluateDiffPolicy(entries, config);
   const commandResults: GateReport["command_results"] = [];
 
@@ -74,7 +71,7 @@ export function runAllGates(options: {
 
   const report: GateReport = {
     passed: violations.length === 0,
-    head_sha: headSha,
+    head_sha: candidate.head,
     base_ref: options.baseRef,
     files_changed: entries.length,
     lines_added: entries.reduce((sum, e) => sum + e.added, 0),

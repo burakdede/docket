@@ -24,13 +24,13 @@ export interface GateViolation {
 }
 
 /**
- * Inspects `baseRef...HEAD` without rename detection (`--no-renames`) and collects
+ * Inspects `baseRef...candidate` without rename detection (`--no-renames`) and collects
  * line counts, UTF-8 added byte counts, binary markers, and file modes (`120000` / `160000`).
  */
-export function inspectGitDiff(baseRef: string, cwd?: string): DiffEntry[] {
+export function inspectGitDiff(baseRef: string, cwd?: string, candidate = "HEAD"): DiffEntry[] {
   const numstatOut = execFileSync(
     "git",
-    ["diff", "--numstat", "--no-renames", `${baseRef}...HEAD`],
+    ["diff", "--numstat", "--no-renames", `${baseRef}...${candidate}`],
     { cwd, encoding: "utf8" }
   ).trim();
 
@@ -38,7 +38,7 @@ export function inspectGitDiff(baseRef: string, cwd?: string): DiffEntry[] {
 
   const rawOut = execFileSync(
     "git",
-    ["diff", "--raw", "--no-renames", `${baseRef}...HEAD`],
+    ["diff", "--raw", "--no-renames", `${baseRef}...${candidate}`],
     { cwd, encoding: "utf8" }
   ).trim();
 
@@ -51,7 +51,7 @@ export function inspectGitDiff(baseRef: string, cwd?: string): DiffEntry[] {
 
   const patchOut = execFileSync(
     "git",
-    ["diff", "--unified=0", "--no-renames", "--no-color", `${baseRef}...HEAD`],
+    ["diff", "--unified=0", "--no-renames", "--no-color", `${baseRef}...${candidate}`],
     { cwd, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }
   );
 

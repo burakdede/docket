@@ -46,6 +46,32 @@ constraints:
 }
 
 describe("runAllGates", () => {
+  it("counts partial and untracked work without touching HEAD or the index", () => {
+    const { repoDir, baseSha } = setupGateRepo(["node --version"]);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
+    try {
+      writeFileSync(join(repoDir, "src/app.ts"), "staged\n");
+      git("add", "src/app.ts");
+      writeFileSync(join(repoDir, "src/app.ts"), "final\nsecond\n");
+      writeFileSync(join(repoDir, "tests/new.test.ts"), "observation\n");
+      mkdirSync(join(repoDir, ".docket"));
+      writeFileSync(join(repoDir, ".docket/private"), "scratch");
+      const index = join(repoDir, ".git/index");
+      const before = readFileSync(index);
+
+      const report = runAllGates({ baseRef: baseSha, trustBaseConfig: true, cwd: repoDir });
+
+      assert.equal(report.files_changed, 2);
+      assert.equal(report.lines_added, 3);
+      assert.deepEqual(readFileSync(index), before);
+      assert.equal(git("rev-parse", "HEAD"), baseSha);
+      assert.equal(git("show", ":src/app.ts"), "staged");
+      assert.equal(readFileSync(join(repoDir, "src/app.ts"), "utf8"), "final\nsecond\n");
+    } finally {
+      rmSync(repoDir, { recursive: true, force: true });
+    }
+  });
+
   it("passes when diff policies and sequential verification commands succeed, and writes JSON report", () => {
     const { repoDir, baseSha } = setupGateRepo([
       'node -e "console.log(\\"step-1\\")"',
