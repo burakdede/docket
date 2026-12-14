@@ -1,35 +1,124 @@
 # Docket
 
-**Help contributors start the right fix and bring the evidence you need to review it.**
+**Give each GitHub issue a clear owner and each pull request a review plan.**
 
-Avoid duplicate PRs by making ownership visible before anyone starts. One GitHub issue tells contributors and coding agents who’s working on the fix, what to leave alone, and what to show in the PR.
+Avoid duplicate work by showing contributors who’s already on a fix. Ask for evidence up front so reviewers can see what changed, how the author tested it, and which checks ran on the latest commit.
 
-[Live issue](https://github.com/burakdede/docket-demo/issues/1) · [Review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Install the preview](./docs/maintainers.md#install) · [CLI reference](./docs/commands.md)
+[Install the preview](./docs/maintainers.md#install) · [See a live issue](https://github.com/burakdede/docket-demo/issues/1) · [Try the CLI](#try-the-cli-on-a-live-issue)
 
-Each public repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing CI, templates, and merge rules. You need no server, database, or Docket account.
+Each public repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing templates, CI, and merge rules. Contributors can work entirely in GitHub. There’s no Docket account or server to run.
 
 ## Start with one issue
 
-**1. Invite a fix.** After [installing the workflows](./docs/maintainers.md#install), post a new comment. In this example, verification misses local files. Ask for a count before and after the fix.
+Suppose your verification tool reports **0 changed files** even though you edited one file and created another. Here’s how to ask for a fix you can review.
+
+### 1. Invite a contributor
+
+After [installing the workflows](./docs/maintainers.md#install), post this comment on the issue.
 
 ```text
 /docket open
-Goal: Count new and edited files
+Goal: Count local file changes
 Exclude: Changing the index
-Evidence: Compare both counts
+Evidence: Show both counts
 ```
 
-**2. Choose one contributor.** Assign them in GitHub. The issue card shows the owner and the agreed scope. Contributors can work entirely in GitHub or [use an agent](./skills/docket/SKILL.md).
+Docket posts one status comment. Assign a volunteer in GitHub and the same comment updates to show who’s working on the fix.
 
-**3. Review the result.** Ask the contributor to link the issue with `Fixes #1` in the PR description, replacing `1` with the issue number. Under `## Evidence` or your [configured heading](./docs/invitations.md#optional-repository-settings), they describe what they observed.
+### 2. Link the fix
 
-> With one partially staged file and one new file, the count went from 0 to 2. The Git index stayed byte-for-byte identical.
+The contributor opens a PR against the default branch. For [issue #1](https://github.com/burakdede/docket-demo/issues/1), they include the following in the PR description. Use your project’s [configured heading](./docs/invitations.md#optional-repository-settings) if it differs.
 
-The [review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) separates that report from configured CI results. Filter open PRs by [`docket:review`](./docs/maintainers.md#review-queue) to find work waiting for you.
+```markdown
+Fixes #1
+
+## Evidence
+Files: 1 edited, 1 new
+Before: 0 counted
+After: 2 counted
+Git index: unchanged
+```
+
+### 3. Find the next review
+
+Open the [live review card on PR #3](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357). Docket separates what the author reported from checks on the current commit. You decide whether the fix is correct.
+
+| PR label | Who acts next |
+| --- | --- |
+| `docket:author` | The author adds evidence, fixes a failed check, or responds to feedback. |
+| `docket:checking` | Wait for configured checks on this commit. |
+| `docket:review` | A reviewer compares the diff with the requested outcome. |
+| `docket:attention` | A maintainer resolves a conflict or missing information. |
+
+## Other ways to use Docket
+
+<details>
+<summary><strong>Let contributors claim small fixes</strong></summary>
+
+Post `/docket open self` on an issue that already describes the fix. A volunteer replies `/docket claim` and waits for their name and deadline on the card. By default they have 72 hours to open a matching PR. A linked draft stops the clock.
+
+[Renew, release, or limit claims](./docs/invitations.md#temporary-claims)
+
+</details>
+
+<details>
+<summary><strong>Spot overlapping PRs before setup</strong></summary>
+
+Run this [CLI](./docs/maintainers.md#install) command before adding workflows to a public repository. Replace `owner/repo` with its name.
+
+```sh
+docket preview owner/repo
+```
+
+Inspect linked issues and current assignees before inviting another fix. This command only reads GitHub.
+
+[What the sample can tell you](./docs/commands.md#docket-preview)
+
+</details>
+
+<details>
+<summary><strong>Prepare a fix locally and preview a draft PR</strong></summary>
+
+For an issue assigned to you, replace the example repository and issue number. Run the first command, then switch to the workspace it prints.
+
+```sh
+docket grab owner/repo#42
+```
+
+Make your edits. Verify the patch with your own observation, then preview the submission.
+
+```sh
+docket verify --evidence "0 → 2"
+docket submit --json
+```
+
+If checks need approval, review the commands before repeating [verify](./docs/commands.md#docket-verify) with `--trust-project`. Only [interactive submission](./docs/commands.md#docket-submit) can push the patch and open a draft.
+
+</details>
+
+<details>
+<summary><strong>Hand an issue to a coding agent</strong></summary>
+
+Paste the issue URL into an existing session with this request.
+
+> Check that I own the issue. If there’s a PR, read the feedback and continue there. Otherwise reproduce the bug, make the smallest fix, and show me the diff and evidence. Ask before running project commands or publishing.
+
+If ownership is unclear, stop and ask the maintainer. The [Docket skill](./skills/docket/SKILL.md) makes these checks repeatable. For a local workspace, see [grab](./docs/commands.md#docket-grab) and [verify](./docs/commands.md#docket-verify).
+
+</details>
+
+<details>
+<summary><strong>Change the scope or request another review</strong></summary>
+
+If the goal changes, post a revised `/docket open` comment. The current owner confirms it with `/docket accept`. For ordinary review feedback, update the same PR, explain what changed, and request another review in GitHub.
+
+[Respond to feedback](./docs/invitations.md#respond-to-a-review) · [Repair a missed update](./docs/maintainers.md#repair-missed-updates)
+
+</details>
 
 ## Try the CLI on a live issue
 
-[Install the CLI](./docs/maintainers.md#install), then run these read-only commands. They leave the demo untouched.
+[Install the CLI](./docs/maintainers.md#install) and sign in with `gh auth login`. These commands list invitations and check whether you can start work. They leave the demo untouched.
 
 ```sh
 repo=burakdede/docket-demo
@@ -37,7 +126,7 @@ docket list "$repo"
 docket inspect "$repo#1" --json
 ```
 
-`list` shows invited work. `inspect` tells the signed-in user what to do. Here’s the relevant part of the owner’s response for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
+The owner’s response includes these fields.
 
 ```json
 {
@@ -50,14 +139,12 @@ docket inspect "$repo#1" --json
 }
 ```
 
-`bound` means the issue already has a primary PR. The owner sees **RESUME** and continues on [PR #3](https://github.com/burakdede/docket-demo/pull/3). Other contributors see **OTHER** and can review that PR or choose another issue.
+**Why RESUME?** Issue #1 already has [PR #3](https://github.com/burakdede/docket-demo/pull/3). The owner continues there. If you’re signed in as someone else, expect **OTHER**. You can review that PR or pick another issue.
 
 ## Guides
 
-| I want to… | Start here |
-| --- | --- |
-| Maintain a project | [Setup and review](./docs/maintainers.md) · [Invitations](./docs/invitations.md) · [Removal](./docs/rollback.md) |
-| Contribute a fix | [Contributor guide](./docs/contributors.md) · [Local checks](./docs/configuration.md) |
-| Evaluate Docket | [Trust boundaries](./docs/architecture.md) · [Pilot guide](./docs/pilot.md) · [Development](./CONTRIBUTING.md) · [MIT license](./LICENSE) |
+**Maintainers** · [Setup and review](./docs/maintainers.md) · [Issue commands](./docs/invitations.md#issue-commands) · [Removal](./docs/rollback.md)<br>
+**Contributors** · [Your first fix](./docs/contributors.md) · [CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md)<br>
+**Project** · [Trust boundaries](./docs/architecture.md) · [Pilot guide](./docs/pilot.md) · [Development](./CONTRIBUTING.md) · [MIT license](./LICENSE)
 
 **v0.0.1 preview** · Separate-account forks and live Claude Code support still need [verification](./docs/release.md).
