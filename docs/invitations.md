@@ -29,3 +29,9 @@ scopes:
 Set `self_claim_hours` from 24 to 336 and `max_self_claims_per_user` from 1 to 5. Each optional entry in `checks` needs the observed numeric `app_id` and exact check `name`. Keep shell commands in local configuration.
 
 An invalid update suspends decisions. The last valid policy remains available for display. A changed brief needs a fresh invitation and the holder’s acceptance.
+
+## Review evidence
+
+Use the existing test section or add an Evidence heading. Report what changed, link the run and state any limitations. An unchecked box or placeholder leaves the request open. [Template handling](./adr/0001-preserve-pr-templates.md) preserves the author’s sign-off.
+
+A scoped review checks both names of a move and includes deletions. Deny rules take precedence. Incomplete results and changes larger than 3,000 files require attention. Unscoped work lists paths without a compliance verdict.
