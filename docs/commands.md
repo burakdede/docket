@@ -96,3 +96,7 @@ docket inspect owner/repo#42 --format markdown
 ```
 
 List reads issues with Docket status labels. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+
+## Local agent results
+
+Docket checks client capabilities before sending a task. Codex uses a workspace-write sandbox and a separate final answer file. Claude Code uses structured output with its existing tool permissions. A missing or malformed answer stops the run. Review the working tree even after an interruption. Reported checks are contributor statements.
