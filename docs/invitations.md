@@ -35,3 +35,11 @@ An invalid update suspends decisions. The last valid policy remains available fo
 Use the existing test section or add an Evidence heading. Report what changed, link the run and state any limitations. An unchecked box or placeholder leaves the request open. [Template handling](./adr/0001-preserve-pr-templates.md) preserves the author’s sign-off.
 
 A scoped review checks both names of a move and includes deletions. Deny rules take precedence. Incomplete results and changes larger than 3,000 files require attention. Unscoped work lists paths without a compliance verdict.
+
+## Ownership
+
+One human assignee owns the issue. If several people are assigned, agree on one owner before starting. A pause blocks new starts and leaves existing work in place.
+
+A matching draft can hold the slot. Continue the primary PR through feedback. A second PR cannot displace it. Earlier work and hosted agents need explicit maintainer confirmation. A changed brief requires a fresh invitation and the holder’s acceptance.
+
+If the primary PR closes without merging, check remaining assignments and open work before inviting another contributor.
