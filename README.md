@@ -50,3 +50,5 @@ docket grab owner/repo#42 --agent claude
 
 - [Maintainer Guide](./docs/maintainers.md) · [Contributor Guide](./docs/contributors.md) · [CLI Reference](./docs/commands.md)
 - [Configuration (`.specify/gates.yml`)](./docs/configuration.md) · [Architecture & Security](./docs/architecture.md) · [Contributing](./CONTRIBUTING.md) · [MIT License](./LICENSE)
+
+See [invitation policy](./docs/invitations.md) for the GitHub App under development.
