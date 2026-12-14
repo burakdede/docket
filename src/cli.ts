@@ -7,7 +7,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
-import { installWorkflows } from "./github/install.js";
+import { installWorkflows, migrationPreview } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
@@ -235,6 +235,11 @@ Examples:
       if (opts.workflows) console.error("--workflows is deprecated. Use docket init.");
       try {
         const plan = initRepository(opts);
+        if (opts.dryRun) {
+          const preview = migrationPreview(process.cwd());
+          if (preview) console.log("Review these optional .github/docket.yml additions. Existing local gates stay in place.\n" +
+            preview.trimEnd().split("\n").map((line) => "+ " + line).join("\n"));
+        }
         if (plan.blocked.length) console.log("Resolve before installation:", plan.blocked.join(", "));
         console.log(opts.dryRun ? "Would install" : "Installed", plan.copiedWorkflows.join(", ") || "no new workflows");
         console.log("Review the workflow diff and merge it before commenting /docket open on one issue.");
