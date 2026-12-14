@@ -1,27 +1,42 @@
 # Docket
 
-**Docket shows contributors where to start and maintainers what’s ready for review.**
+**Invite help on GitHub issues you want fixed. Get a focused pull request with evidence you can check.**
 
-A pull request can be the first time a contributor learns they needed an assignment or someone else was already working on the issue.
+Maintainers need help fixing bugs, but reviewing duplicate patches and chasing missing test results wears people down. Contributors with access to subsidized AI coding tools can produce a patch quickly. Finding a fix the project actually wants is harder.
 
-In a [sample of 300 pull requests](./docs/pr_sample.md) across three open source projects, 214 came from outside contributors. Two patterns stood out.
+Docket helps both sides agree on one GitHub issue before work starts. Maintainers set the scope and ask for a specific check. Contributors see who owns the issue, work by hand or with an agent, and bring the results back to the same PR.
 
-- **Missing assignment.** LangChain’s bot flagged **37 of 55** external PRs because the author wasn’t assigned. [See the notice](https://github.com/langchain-ai/langchain/pull/42459#issuecomment-7673027647).
-- **Parallel work.** At Apache DataFusion, **7 contributors** opened **8 PRs** across **4 issues**. Each issue had two PRs open at once. The project welcomes parallel work. [See one pair](./docs/pr_sample.md#parallel-work).
+[For maintainers](#for-maintainers) · [For contributors](#for-contributors) · [Try the CLI](#try-the-cli-on-a-live-issue)
 
-Docket makes those expectations visible before the first commit. Invite help on an issue, show existing work, and agree on what evidence to bring to review.
+In a [sample of 300 PRs](./docs/pr_sample.md), LangChain’s bot flagged **37 of 55 external PRs** for missing assignment. At Apache DataFusion, **4 issues** each had two PRs open at once.
 
-[Install the preview](./docs/maintainers.md#install) · [See a live issue](https://github.com/burakdede/docket-demo/issues/1) · [Try the CLI](#try-the-cli-on-a-live-issue)
+<details>
+<summary><strong>See the examples and counting method</strong></summary>
 
-Each public repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing templates, CI, and merge rules. Contributors can work entirely in GitHub. There’s no Docket account or server to run.
+Of the 300 PRs, 214 came from outside contributors. The three projects handle contributions differently.
 
-## Start with one issue
+- **LangChain** asks contributors to wait for assignment. [Two PRs for the same issue](./docs/pr_sample.md#missing-assignment) received a [bot notice](https://github.com/langchain-ai/langchain/pull/42459#issuecomment-7673027647) on different days.
+- **Apache DataFusion** welcomes parallel work. Seven contributors opened the eight PRs across those four issues. [See one pair](./docs/pr_sample.md#parallel-work).
+- **pandas** already coordinates assignments. Among 38 external PRs with a closing link, no two authors targeted the same issue.
 
-Suppose your verification tool reports **0 changed files** even though you edited one file and created another. Here’s how to ask for a fix you can review.
+The sample measures assignment notices and overlap. It cannot tell us who used AI or how much time reviewers spent.
 
-### 1. Invite a contributor
+[Method and examples](./docs/pr_sample.md) · [All 300 records](./docs/pr_sample.csv)
 
-After [installing the workflows](./docs/maintainers.md#install), post this comment on the issue.
+</details>
+
+## For maintainers
+
+Start with one fix you have time to review. Your repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing CI, templates, and merge rules. You need no server or Docket account.
+
+**1. Install the workflows.** [Install the preview CLI](./docs/maintainers.md#install). From the root of your public repository, run the following commands, then review and merge the two generated workflows.
+
+```sh
+docket init --dry-run
+docket init
+```
+
+**2. Invite help.** Suppose verification reports zero changed files even when you edit one file and add another. Post this comment on the issue.
 
 ```text
 /docket open
@@ -30,25 +45,12 @@ Exclude: Changing the index
 Evidence: Show both counts
 ```
 
-Docket posts one status comment. Assign a volunteer in GitHub and the same comment updates to show who’s working on the fix.
+Wait for the [issue card](https://github.com/burakdede/docket-demo/issues/1), then assign one volunteer in GitHub. The same card updates to show the owner.
 
-### 2. Link the fix
+**3. Review the fix.** Filter PRs by `docket:review`. The [review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) separates the author’s observations from configured checks on the latest commit. For this fix, check both the file count and whether staged changes survived.
 
-The contributor opens a PR against the default branch. For [issue #1](https://github.com/burakdede/docket-demo/issues/1), they include the following in the PR description. Use your project’s [configured heading](./docs/invitations.md#optional-repository-settings) if it differs.
-
-```markdown
-Fixes #1
-
-## Evidence
-Files: 1 edited, 1 new
-Before: 0 counted
-After: 2 counted
-Git index: unchanged
-```
-
-### 3. Find the next review
-
-Open the [live review card on PR #3](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357). Docket separates what the author reported from checks on the current commit. You decide whether the fix is correct.
+<details>
+<summary><strong>Who acts next? Read the PR labels</strong></summary>
 
 | PR label | Who acts next |
 | --- | --- |
@@ -57,7 +59,7 @@ Open the [live review card on PR #3](https://github.com/burakdede/docket-demo/pu
 | `docket:review` | A reviewer compares the diff with the requested outcome. |
 | `docket:attention` | A maintainer resolves a conflict or missing information. |
 
-## Other ways to use Docket
+</details>
 
 <details>
 <summary><strong>Let contributors claim small fixes</strong></summary>
@@ -84,6 +86,38 @@ Inspect linked issues and current assignees before inviting another fix. This co
 </details>
 
 <details>
+<summary><strong>Change the scope or request another review</strong></summary>
+
+If the goal changes, post a revised `/docket open` comment. The current owner confirms it with `/docket accept`. For ordinary review feedback, update the same PR, explain what changed, and request another review in GitHub.
+
+[Respond to feedback](./docs/invitations.md#respond-to-a-review) · [Repair a missed update](./docs/maintainers.md#repair-missed-updates)
+
+</details>
+
+## For contributors
+
+You can start entirely in GitHub. The CLI and coding agents are optional.
+
+**1. Find an invitation.** Look for issues labeled `docket:ask` or `docket:available`. Read the brief and check linked PRs before editing.
+
+- **Ask** — Propose an approach and wait for assignment.
+- **Available** — Comment `/docket claim` and wait for your name and deadline on the card.
+- **Already owned** — Offer to test the existing PR or choose another issue.
+
+**2. Reproduce the problem.** Work by hand or use an agent if the project allows it. Stay inside the agreed scope. Run the same check before and after the change, inspect the diff yourself, and report any check you couldn’t run.
+
+<details>
+<summary><strong>Hand an issue to a coding agent</strong></summary>
+
+Paste the issue URL into an existing session with this request.
+
+> Check that I own the issue. Stop if ownership or scope is unclear. If there’s a PR, read the feedback and continue there. Otherwise reproduce the bug and make the smallest fix within scope. Ask before running project commands. Show me the diff, before-and-after results, and anything you couldn’t verify. Leave publishing to me.
+
+If ownership is unclear, stop and ask the maintainer. The [Docket skill](./skills/docket/SKILL.md) makes these checks repeatable. For a local workspace, see [grab](./docs/commands.md#docket-grab) and [verify](./docs/commands.md#docket-verify).
+
+</details>
+
+<details>
 <summary><strong>Prepare a fix locally and preview a draft PR</strong></summary>
 
 For an issue assigned to you, replace the example repository and issue number. Run the first command, then switch to the workspace it prints.
@@ -103,25 +137,19 @@ If checks need approval, review the commands before repeating [verify](./docs/co
 
 </details>
 
-<details>
-<summary><strong>Hand an issue to a coding agent</strong></summary>
+**3. Open one PR.** Follow the project’s template and disclosure rules. Link the issue and include your observations under `## Evidence` or the [configured heading](./docs/invitations.md#optional-repository-settings). Here’s an example for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
 
-Paste the issue URL into an existing session with this request.
+```markdown
+Fixes #1
 
-> Check that I own the issue. If there’s a PR, read the feedback and continue there. Otherwise reproduce the bug, make the smallest fix, and show me the diff and evidence. Ask before running project commands or publishing.
+## Evidence
+Files: 1 edited, 1 new
+Before: 0 counted
+After: 2 counted
+Git index: unchanged
+```
 
-If ownership is unclear, stop and ask the maintainer. The [Docket skill](./skills/docket/SKILL.md) makes these checks repeatable. For a local workspace, see [grab](./docs/commands.md#docket-grab) and [verify](./docs/commands.md#docket-verify).
-
-</details>
-
-<details>
-<summary><strong>Change the scope or request another review</strong></summary>
-
-If the goal changes, post a revised `/docket open` comment. The current owner confirms it with `/docket accept`. For ordinary review feedback, update the same PR, explain what changed, and request another review in GitHub.
-
-[Respond to feedback](./docs/invitations.md#respond-to-a-review) · [Repair a missed update](./docs/maintainers.md#repair-missed-updates)
-
-</details>
+After feedback, update the same PR and explain what changed. If the owner or scope changes, confirm the new brief before continuing.
 
 ## Try the CLI on a live issue
 
