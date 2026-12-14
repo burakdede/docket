@@ -37,4 +37,4 @@ npm run build
 node dist/cli.js --version
 ```
 
-[CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md) · [Trust boundaries](./docs/architecture.md) · [Develop Docket](./CONTRIBUTING.md) · [Release checks](./docs/release.md) · [MIT license](./LICENSE)
+[CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md) · [Trust boundaries](./docs/architecture.md) · [Develop Docket](./CONTRIBUTING.md) · [Pilot guide](./docs/pilot.md) · [Release checks](./docs/release.md) · [MIT license](./LICENSE)
