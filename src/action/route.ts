@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { api } from "../github/read.js";
+
 const number = z.int().positive();
 const item = z.object({ number });
 const event = z.object({
@@ -7,7 +9,7 @@ const event = z.object({
   issue: item.extend({ pull_request: z.object({}).optional() }).optional(),
   pull_request: item.optional(),
   check_run: z.object({ pull_requests: z.array(item) }).optional(),
-  workflow_run: z.object({ pull_requests: z.array(item) }).optional(),
+  workflow_run: z.object({ head_sha: z.string().regex(/^[a-f0-9]{40}$/).optional(), pull_requests: z.array(item) }).optional(),
   ref: z.string().optional(),
 });
 
@@ -17,7 +19,7 @@ export interface Targets {
 }
 
 /** Resolve every write to its issue queue, including both sides of a relink. */
-export function route(name: string, repository: string, payload: unknown, targets: Targets): number[] {
+export function route(name: string, repository: string, payload: unknown, targets: Targets, read = api): number[] {
   const data = event.parse(payload);
   if (data.repository.full_name !== repository) throw new Error("Repository mismatch");
   const { issue, pull_request: pr } = data;
@@ -31,7 +33,18 @@ export function route(name: string, repository: string, payload: unknown, target
   } else if (name === "check_run" || name === "workflow_run") {
     const run = name === "check_run" ? data.check_run : data.workflow_run;
     if (!run) throw new Error("Missing run");
-    issues = run.pull_requests.flatMap((pull) => targets.linkedIssues(pull.number));
+    let pulls = run.pull_requests;
+    if (!pulls.length && name === "workflow_run") {
+      const sha = data.workflow_run?.head_sha;
+      if (!sha) throw new Error("Missing workflow head");
+      const associated = item.extend({
+        base: z.object({ repo: z.object({ full_name: z.string() }) }),
+        head: z.object({ sha: z.string() }),
+      });
+      pulls = z.array(associated).parse(read(`repos/${repository}/commits/${sha}/pulls?per_page=100`, true))
+        .filter((pull) => pull.base.repo.full_name === repository && pull.head.sha === sha);
+    }
+    issues = pulls.flatMap((pull) => targets.linkedIssues(pull.number));
   } else if (name === "schedule" || name === "workflow_dispatch" ||
       (name === "push" && data.ref === `refs/heads/${data.repository.default_branch}`)) {
     issues = targets.managedIssues();

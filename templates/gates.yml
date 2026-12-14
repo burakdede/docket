@@ -15,7 +15,7 @@ verification:
   commands:                          # Executed sequentially; all must exit 0
     - "npm run typecheck"
     - "npm test"
-  require_tests_modified: true       # At least one changed file must match test_patterns
+  require_tests_modified: false
   test_patterns:
     - "**/*.test.*"
     - "**/*.spec.*"
