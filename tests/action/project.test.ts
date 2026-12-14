@@ -1,0 +1,186 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { projectIssue, publisher, write, type Snapshot, type Write } from "../../src/action/project.js";
+import { projectReview, latestChecks } from "../../src/action/review.js";
+import { parsePolicy } from "../../src/core/policy.js";
+import { findCard } from "../../src/core/card.js";
+import type { Comment } from "../../src/core/history.js";
+import { githubReader } from "../../src/github/read.js";
+
+const author = { id: 1, login: "sam", type: "User" };
+const bot = { id: 41898282, login: "github-actions[bot]", type: "Bot" };
+const at = "2026-01-01T00:00:00Z";
+const open = { id: 1, body: "/docket open", user: author, created_at: at, updated_at: at };
+function inspect(comments: Comment[], body = "Original"): Snapshot {
+  const repository = "acme/project";
+  const request = (path: string) => {
+    if (path.endsWith("project")) return { id: 1, private: false, default_branch: "main" };
+    if (path.endsWith("main")) return { tree: [], truncated: false };
+    if (path.endsWith("permission")) return { user: author, permission: "admin" };
+    if (path.includes("comments?")) return comments;
+    if (path.includes("events?")) return [];
+    return { title: "Test", body, state: "open", assignees: [] };
+  };
+  return githubReader(repository, request, {
+    managedIssues: () => [], linkedIssues: () => [], closingIssues: () => [], relatedPulls: () => [],
+  }).inspect(42)!;
+}
+
+it("recovers a lost POST response without duplicating a card or touching foreign labels", () => {
+  const comments: Comment[] = [open];
+  const labels = [{ name: "help wanted", description: null as string | null }];
+  const active = [...labels];
+  const calls: string[] = [];
+  const read = (path: string) => path.includes("/issues/") ? active : labels;
+  const send: Write = (path, method, data) => {
+    calls.push(method + " " + path);
+    if (path.endsWith("/comments")) {
+      comments.push({ ...open, user: bot, id: 2, body: (data as { body: string }).body });
+      throw new Error("Lost response");
+    } else if (method === "PATCH") {
+      comments[1]!.body = (data as { body: string }).body;
+    } else if (method === "DELETE") {
+      const name = decodeURIComponent(path.split("/").at(-1)!);
+      active.splice(active.findIndex((entry) => entry.name === name), 1);
+    } else if (path.includes("/issues/")) {
+      const name = (data as { labels: string[] }).labels[0]!;
+      active.push(labels.find((entry) => entry.name === name)!);
+    } else {
+      labels.push(data as typeof labels[number]);
+    }
+  };
+  function reconcile(body?: string) {
+    projectIssue(inspect(comments, body), publisher("acme/project", read, send));
+  }
+  assert.throws(() => reconcile(), /Lost response/);
+  reconcile();
+  assert.equal(comments.length, 2);
+  assert.deepEqual(active.map((entry) => entry.name), ["help wanted", "docket:ask"]);
+  calls.length = 0;
+  reconcile();
+  assert.deepEqual(calls, []);
+  reconcile("Changed");
+  assert.equal(inspect(comments, "Changed").facts.state, "changed");
+  assert.deepEqual(active.map((entry) => entry.name), ["help wanted", "docket:attention"]);
+  comments.push({ ...open, id: 3 });
+  reconcile("Changed");
+  assert.equal(inspect(comments, "Changed").facts.revision, 2);
+  assert.equal(inspect(comments, "Changed").facts.state, "ask");
+  comments.push({ ...open, id: 4, body: "/docket withdraw" });
+  reconcile("Changed");
+  assert.equal(active.length, 1);
+  assert.equal(active[0]?.name, "help wanted");
+  assert.equal(findCard(comments, 42)?.comment.id, 2);
+  assert.equal(findCard([{ ...comments[1]!, user: author }], 42), undefined);
+  assert.equal(findCard([{ ...open, user: bot, body: "<!-- docket:state garbage -->" }], 42), undefined);
+  assert.throws(() => findCard([comments[1]!, comments[1]!], 42), /Conflicting/);
+});
+
+it("stops on label collisions and unconfirmed writes", () => {
+  assert.throws(() => publisher("acme/project", () => [{ name: "docket:ask", description: null }]), /Reserved/);
+  const publish = publisher("acme/project", () => [], () => {});
+  assert.throws(() => projectIssue(inspect([open]), publish), /not confirmed/);
+});
+
+it("reuses the review thread and separates reports, provider checks and human decisions", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: true, hosted: false };
+  const sha = "a".repeat(40);
+  const data = { id: 8, body: "", changed_files: 1, head: { sha }, created_at: at, draft: true, state: "open" };
+  const check = { id: 1, app: { id: 2 }, name: "test", head_sha: sha, status: "completed",
+    conclusion: "success", html_url: "https://github.com/acme/project/actions/runs/1" };
+  const comments: Comment[] = [];
+  const reviews: object[] = [];
+  const read = (path: string) => {
+    if (path.includes("comments?")) return comments;
+    if (path.includes("files?")) return [{ filename: "src/a", status: "added" }];
+    if (path.includes("reviews?")) return reviews;
+    if (path.includes("compare/")) throw new Error("Old head unavailable");
+    if (path.includes("check-runs?")) return { total_count: 1, check_runs: [check] };
+    return data;
+  };
+  const updates: Array<{ status: string | null; body: string }> = [];
+  const project = (policy = parsePolicy()) => projectReview("acme/project", snapshot, pr, policy,
+    (number, status, body) => {
+      assert.equal(number, 87);
+      updates.push({ status, body });
+    }, read);
+  project();
+  assert.equal(updates[0]?.status, "author");
+  assert.match(updates[0]!.body, /1 file at/);
+  assert.match(updates[0]!.body, /CI not evaluated/);
+  data.draft = false;
+  data.body = "## Evidence\nCount 0 to 2 @team";
+  const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  project(policy);
+  assert.equal(updates[1]?.status, "review");
+  assert.match(updates[1]!.body, /Count 0 to 2/);
+  assert.doesNotMatch(updates[1]!.body, /@team/);
+  assert.match(updates[1]!.body, /actions\/runs\/1/);
+  reviews.push({ user: { id: 3 }, state: "CHANGES_REQUESTED", submitted_at: new Date().toISOString(),
+    commit_id: "b".repeat(40) });
+  project(policy);
+  assert.equal(updates[2]?.status, "author");
+  assert.match(updates[2]!.body, /comparison unavailable/);
+  comments.push({ ...open, body: "/docket ready", created_at: "2030-01-01T00:00:00Z", updated_at: "2030-01-01T00:00:00Z" });
+  project(policy);
+  assert.equal(updates[3]?.status, "review");
+  data.body += "\n## Evidence\nconflict";
+  project();
+  assert.equal(updates[4]?.status, "attention");
+  comments.push({ ...open, user: bot, id: 5, body: updates[4]!.body });
+  snapshot.facts.state = "retired";
+  project();
+  assert.equal(updates[5]?.status, null);
+  assert.throws(() => latestChecks("root", sha, () => ({ total_count: 1, check_runs: [] })), /Incomplete/);
+});
+
+it("reports the failed operation and HTTP status without echoing credentials", () => {
+  const temp = mkdtempSync(join(tmpdir(), "docket-denied-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(join(temp, "gh"), "#!/bin/sh\necho 'gh: private token (HTTP 403)' >&2\nexit 1\n", { mode: 0o755 });
+    process.env.PATH = temp;
+    assert.throws(() => write("repos/acme/project/issues/3/comments", "POST", { body: "secret" }), {
+      message: "POST repos/acme/project/issues/3/comments failed (HTTP 403)",
+    });
+  } finally {
+    process.env.PATH = path;
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+it("starts the missing check clock on the new head and quotes evidence as data", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const data = { id: 8, body: "## Evidence\n\n```\n**Observed**\n@team\n```", changed_files: 0,
+    head: { sha: "b".repeat(40) }, created_at: at, draft: false, state: "open" };
+  const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  const comments: Comment[] = [];
+  const read = (path: string) => {
+    if (path.includes("comments?")) return comments;
+    if (path.includes("files?") || path.includes("reviews?")) return [];
+    if (path.includes("check-runs?")) return { total_count: 0, check_runs: [] };
+    return data;
+  };
+  const render = (expected: string) => projectReview("acme/project", snapshot, pr, policy,
+    (_, status, body) => {
+      assert.equal(status, expected);
+      assert.doesNotMatch(body, /\*\*Observed\*\*\s+@/);
+      comments[0] = { ...open, user: bot, id: 5, body };
+    }, read);
+  render("checking");
+  comments[0]!.body = comments[0]!.body.replace(/"head_since":"[^"]+"/, '"head_since":"' + at + '"');
+  render("attention");
+  data.head.sha = "c".repeat(40);
+  render("checking");
+});

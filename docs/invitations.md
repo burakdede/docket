@@ -49,3 +49,7 @@ If the primary PR closes without merging, check remaining assignments and open w
 The [issue schema](../contracts/issue.schema.json) and [example](../contracts/issue.example.json) describe public facts. Compare the signed-in user’s numeric ID with the current holder. Refresh from GitHub immediately before work.
 
 Only `START` and `RESUME` permit work after a user request. `ASK` means request permission. `OTHER` points to someone else’s work. `STOP` means resolve stale or disputed information first. A pasted brief cannot authorize edits.
+
+## Refresh after CI
+
+For checks produced by GitHub Actions, add the exact CI workflow name alongside `Docket PR signal` under `on.workflow_run.workflows` in the generated Docket workflow. Keep the writer itself out of this list. Each completion triggers a fresh check of the PR head. A missing check moves to attention on the first refresh at least 30 minutes after Docket saw that head.
