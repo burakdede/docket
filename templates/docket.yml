@@ -1,0 +1,56 @@
+name: Docket
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+  issues:
+    types: [assigned, unassigned, edited, closed, reopened]
+  pull_request_target:
+    types: [opened, edited, reopened, closed, synchronize, ready_for_review, converted_to_draft]
+  check_run:
+    types: [completed]
+  push:
+    paths: [.github/docket.yml]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: docket-${{ startsWith(github.event.comment.body, '/docket claim') && 'claims' || github.run_id }}
+  queue: max
+
+jobs:
+  route:
+    if: github.event_name != 'issue_comment' || github.event.comment.user.type == 'User'
+    runs-on: ubuntu-latest
+    outputs:
+      issues: ${{ steps.targets.outputs.issues }}
+    steps:
+      - id: targets
+        uses: burakdede/docket@DOCKET_SHA
+
+  reconcile:
+    needs: route
+    if: needs.route.outputs.issues != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      checks: read
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.route.outputs.issues) }}
+    concurrency:
+      group: docket-issue-${{ matrix.issue }}
+      queue: max
+    steps:
+      - uses: burakdede/docket@DOCKET_SHA
+        with:
+          issue: ${{ matrix.issue }}

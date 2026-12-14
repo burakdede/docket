@@ -7,5 +7,5 @@ export default defineConfig({
   target: "node24",
   minify: true,
   clean: false,
-  deps: { alwaysBundle: [/./], onlyBundle: ["zod"] },
+  deps: { alwaysBundle: [/./], onlyBundle: ["zod", "picomatch", "yaml"] },
 });
