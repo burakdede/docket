@@ -207,9 +207,7 @@ Examples:
         (bin) => spawnSync(bin, ["--version"], { stdio: "ignore" }).status === 0
       );
       if (agents.length === 0) {
-        failLine("Local coding agent", "(install 'claude' or 'codex' CLI)");
-        process.exitCode = 1;
-        allOk = false;
+        console.log("Coding agents are optional. Continue with a manual workspace.");
       } else {
         okLine(`Available agents: ${agents.join(", ")}`);
       }
@@ -217,7 +215,7 @@ Examples:
       if (allOk) {
         console.log(
           ui.dim(
-            "\nNext: Run 'docket grab owner/repo#42' to claim an issue, or 'docket init' in a repo to set up gates."
+            "\nRun 'docket inspect owner/repo#42' to check ownership or 'docket init --dry-run' to preview installation."
           )
         );
       } else {

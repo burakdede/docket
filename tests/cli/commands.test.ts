@@ -162,6 +162,11 @@ describe("CLI core commands", () => {
       assert.equal(okDoc.status, 0);
       assert.match(okDoc.stdout, /Available agents: claude/);
 
+      rmSync(join(binDir, "claude"));
+      const manual = spawnSync(process.execPath, [cliPath, "doctor"], { env: { PATH: binDir }, encoding: "utf8" });
+      assert.equal(manual.status, 0);
+      assert.match(manual.stdout, /optional/i);
+
       // Empty PATH -> failing doctor
       const failDoc = spawnSync(process.execPath, [cliPath, "doctor"], {
         env: { PATH: join(dir, "empty-bin") },
