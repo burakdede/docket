@@ -1,8 +1,15 @@
 # Docket
 
-**Give each GitHub issue a clear owner and each pull request a review plan.**
+**Docket shows contributors where to start and maintainers what’s ready for review.**
 
-Avoid duplicate work by showing contributors who’s already on a fix. Ask for evidence up front so reviewers can see what changed, how the author tested it, and which checks ran on the latest commit.
+A pull request can be the first time a contributor learns they needed an assignment or someone else was already working on the issue.
+
+In a [sample of 300 pull requests](./docs/pr_sample.md) across three open source projects, 214 came from outside contributors. Two patterns stood out.
+
+- **Missing assignment.** LangChain’s bot flagged **37 of 55** external PRs because the author wasn’t assigned. [See the notice](https://github.com/langchain-ai/langchain/pull/42459#issuecomment-7673027647).
+- **Parallel work.** At Apache DataFusion, **7 contributors** opened **8 PRs** across **4 issues**. Each issue had two PRs open at once. The project welcomes parallel work. [See one pair](./docs/pr_sample.md#parallel-work).
+
+Docket makes those expectations visible before the first commit. Invite help on an issue, show existing work, and agree on what evidence to bring to review.
 
 [Install the preview](./docs/maintainers.md#install) · [See a live issue](https://github.com/burakdede/docket-demo/issues/1) · [Try the CLI](#try-the-cli-on-a-live-issue)
 
