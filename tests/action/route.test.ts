@@ -42,3 +42,20 @@ describe("Action routing", () => {
     assert.throws(() => resolve("issue_comment", { issue: { number: "42" } }));
   });
 });
+
+it("recovers fork signals only through current local PRs at the exact head", () => {
+  const sha = "a".repeat(40);
+  const payload = { repository, workflow_run: { head_sha: sha, pull_requests: [] } };
+  const entry = { ...pr, base: { repo: repository }, head: { sha } };
+  const calls: number[] = [];
+  const result = route("workflow_run", repository.full_name, payload, {
+    ...targets, linkedIssues(number) { calls.push(number); return [42]; },
+  }, (path, paginate) => {
+    assert.equal(path, `repos/acme/project/commits/${sha}/pulls?per_page=100`);
+    assert.equal(paginate, true);
+    return [entry, { ...entry, head: { sha: "old" } }, { ...entry, base: { repo: { full_name: "a/b" } } }];
+  });
+  assert.deepEqual(calls, [87]);
+  assert.deepEqual(result, [42]);
+  assert.throws(() => resolve("workflow_run", { workflow_run: { pull_requests: [] } }));
+});

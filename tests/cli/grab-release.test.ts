@@ -1,167 +1,99 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { executeGrab, executeRelease, type GrabDeps } from "../../src/cli.js";
-import { GateConfigSchema } from "../../src/gate/schema.js";
+import { it } from "node:test";
+import { current, coordinates, executeWork, type Live, type WorkServices } from "../../src/github/work.js";
+import { issueSchema } from "../../src/core/decision.js";
 
-function makeStubDeps(overrides: Partial<GrabDeps> = {}): GrabDeps {
-  const config = GateConfigSchema.parse({
-    version: 1,
-    verification: { commands: ["npm test"] },
-    constraints: { allowed_paths: ["src/**", "tests/**"] },
-  });
+const input = "acme/widget#42";
+const opts = { agent: "codex", trustProject: true };
+const live: Live = {
+  action: "START", actor: { id: 1, login: "sam" }, branch: "main", heading: "Evidence", url: "issue",
+  kind: "select", scope: undefined, digest: "digest",
+  facts: issueSchema.parse({
+    schema: "docket.issue/v1", issue: 42, mode: "select", repository_id: 1, revision: 1, state: "owned",
+    holder_id: 1, holder_login: "sam", expires_at: null, primary_pr: null, related_prs: [],
+    goal: "Count files", exclude: [], evidence: "Show before and after", scope: null,
+    reason: "assigned", observed_at: new Date().toISOString(),
+  }),
+};
 
-  return {
-    parseIssueUrl: () => ({ owner: "acme", repo: "widget", issueNumber: 42 }),
-    getAuthenticatedUser: () => "alice",
-    getDefaultBranch: () => "main",
-    acquireLease: async () => ({
-      title: "Fix bug",
-      body: "Details",
-      lease: { v: 1, status: "leased", holder: "alice", expires_at: "2099-01-01T00:00:00.000Z" },
-    }),
-    prepareIssueWorktree: () => ({
-      worktreePath: "/tmp/wt",
-      branchName: "docket/issue-42",
-      forkFullName: "alice/widget",
-    }),
-    loadGateConfig: () => config,
-    installDeps: () => {},
-    compileTaskPrompt: () => "/tmp/wt/.docket/TASK.md",
-    runAgent: () => {},
-    stageUntracked: () => {},
+function fixture() {
+  const calls: string[] = [];
+  const deps: WorkServices = {
+    remember: () => {},
+    current: () => live,
+    post: (_, command) => calls.push(command),
+    prepareIssueWorktree(params) {
+      assert.equal(params.skipForkEnsure, true);
+      calls.push("prepare");
+      return { worktreePath: "local", branchName: "local", forkFullName: "sam/widget" };
+    },
+    base: () => "a".repeat(40),
+    compileTaskPrompt(params) { calls.push(params.retryFeedback ?? "initial"); return "task"; },
+    runAgent() {
+      calls.push("agent");
+      return { version: "1", report: { result: "done", observations: [], checks: [], limitations: [] } };
+    },
     runAllGates: () => ({
-      passed: true,
-      head_sha: "deadbeef",
-      base_ref: "upstream/main",
-      files_changed: 2,
-      lines_added: 10,
-      bytes_added: 200,
-      violations: [],
-      command_results: [{ command: "npm test", exit_code: 0, output: "ok" }],
+      base_sha: "base", head_sha: "head", candidate_tree: "tree", candidate_commit: "sha", revision: 1,
+      policy_digest: "digest", paths: [], evidence: null, skipped_commands: [], unchecked: [],
+      passed: true, base_ref: "base", files_changed: 1, lines_added: 1, bytes_added: 1,
+      violations: [], command_results: [],
     }),
-    getDiffSummaryForReview: () => " src/a.ts | 5 +++++\n tests/a.test.ts | 5 +++++",
-    confirmDiff: async () => true,
-    commitPushAndCreatePr: () => "https://github.com/acme/widget/pull/99",
-    ...overrides,
   };
+  return { deps, calls };
 }
 
-describe("executeGrab & executeRelease", () => {
-  it("rejects unsupported --agent values", async () => {
-    await assert.rejects(
-      () =>
-        executeGrab(
-          "https://github.com/acme/widget/issues/42",
-          { trustProject: true, agent: "unknown", maxTurns: "25", yes: true },
-          makeStubDeps()
-        ),
-      /Unsupported agent: unknown/
-    );
-  });
+it("starts no work on invalid input, stale state, a disputed claim or an existing PR", () => {
+  const { deps, calls } = fixture();
+  for (const bad of ["../repo#42", "owner/..#1", "invalid"]) assert.equal(executeWork(bad, false, {}, deps).code, 2);
+  assert.equal(executeWork(input, false, { agent: "unknown" }, deps).code, 2);
+  assert.equal(executeWork(input, false, { agent: "codex" }, deps).code, 6);
+  assert.equal(executeWork(input, false, { maxTurns: "-1" }, deps).code, 2);
+  for (const action of ["ASK", "OTHER", "STOP", "RESUME"] as const) {
+    deps.current = () => ({ ...live, action });
+    assert.ok(executeWork(input, false, opts, deps).code);
+  }
+  deps.current = () => undefined;
+  assert.equal(executeWork(input, false, opts, deps).code, 3);
+  assert.deepEqual(calls, []);
+  assert.throws(() => current(coordinates(input), () => null));
+});
 
-  it("retries up to 2 times (3 total attempts) feeding violations back, then submits on pass", async () => {
-    const feedbacks: Array<string | undefined> = [];
-    let attempt = 0;
-    let stagedCount = 0;
+it("prepares manually by default and checks freshness again before execution", () => {
+  const { deps, calls } = fixture();
+  assert.equal(executeWork(input, false, {}, deps).code, 0);
+  let reads = 0;
+  deps.current = () => ++reads === 1 ? live : { ...live, digest: "new" };
+  assert.equal(executeWork(input, false, opts, deps).code, 5);
+  assert.deepEqual(calls, ["prepare", "prepare"]);
+});
 
-    const res = await executeGrab(
-      "https://github.com/acme/widget/issues/42",
-      { trustProject: true, agent: "claude", maxTurns: "10", yes: true },
-      makeStubDeps({
-        compileTaskPrompt(params) {
-          feedbacks.push(params.retryFeedback);
-          return "/tmp/wt/.docket/TASK.md";
-        },
-        stageUntracked() {
-          stagedCount++;
-        },
-        runAllGates() {
-          attempt++;
-          if (attempt < 3) {
-            return {
-              passed: false,
-              head_sha: "abc",
-              base_ref: "upstream/main",
-              files_changed: 1,
-              lines_added: 5,
-              bytes_added: 50,
-              violations: [{ rule: "require_tests_modified", message: "No test modified" }],
-              command_results: [],
-            };
-          }
-          return {
-            passed: true,
-            head_sha: "abc",
-            base_ref: "upstream/main",
-            files_changed: 2,
-            lines_added: 10,
-            bytes_added: 100,
-            violations: [],
-            command_results: [],
-          };
-        },
-      })
-    );
+it("permits one correction, leaves publication to a human and stops on invalid reports", () => {
+  for (const succeeds of [true, false]) {
+    const { deps, calls } = fixture();
+    const pass = deps.runAllGates;
+    let attempts = 0;
+    deps.runAllGates = (params) => ++attempts === 2 && succeeds ? pass(params) : {
+      ...pass(params), passed: false, violations: [{ rule: "verification_command_failed", message: "private log" }],
+    };
+    assert.equal(executeWork(input, false, opts, deps).code, succeeds ? 0 : 4);
+    assert.deepEqual(calls, ["prepare", "initial", "agent", "verification_command_failed", "agent"]);
+    deps.runAgent = () => { throw new Error("malformed"); };
+    assert.equal(executeWork(input, false, opts, deps).code, 5);
+  }
+});
 
-    assert.equal(res.status, "submitted");
-    assert.equal(res.prUrl, "https://github.com/acme/widget/pull/99");
-    assert.equal(stagedCount, 3);
-    assert.equal(feedbacks[0], undefined);
-    assert.match(feedbacks[1] ?? "", /\[require_tests_modified\]/);
-    assert.match(feedbacks[2] ?? "", /\[require_tests_modified\]/);
-  });
-
-  it("aborts PR creation when human declines [y/N] diff checkpoint", async () => {
-    let pushed = false;
-    const res = await executeGrab(
-      "https://github.com/acme/widget/issues/42",
-      { trustProject: true, agent: "codex", maxTurns: "25", yes: false },
-      makeStubDeps({
-        confirmDiff: async () => false,
-        commitPushAndCreatePr() {
-          pushed = true;
-          return "";
-        },
-      })
-    );
-
-    assert.equal(res.status, "aborted");
-    assert.equal(pushed, false);
-  });
-
-  it("returns exhausted when all 3 attempts fail without creating a PR", async () => {
-    let pushed = false;
-    const res = await executeGrab(
-      "https://github.com/acme/widget/issues/42",
-      { trustProject: true, agent: "claude", maxTurns: "25", yes: true },
-      makeStubDeps({
-        runAllGates: () => ({
-          passed: false,
-          head_sha: "abc",
-          base_ref: "upstream/main",
-          files_changed: 1,
-          lines_added: 5,
-          bytes_added: 50,
-          violations: [{ rule: "max_files_changed", message: "Too many files" }],
-          command_results: [],
-        }),
-        commitPushAndCreatePr() {
-          pushed = true;
-          return "";
-        },
-      })
-    );
-
-    assert.equal(res.status, "exhausted");
-    assert.equal(pushed, false);
-  });
-
-  it("posts /release and preserves local worktree on executeRelease", () => {
-    const events: string[] = [];
-    executeRelease("https://github.com/acme/widget/issues/42", {
-      parseIssueUrl: () => ({ owner: "acme", repo: "widget", issueNumber: 42 }),
-      postReleaseComment: (o, r, n) => events.push(`release:${o}/${r}#${n}`),
-    });
-    assert.deepEqual(events, ["release:acme/widget#42"]);
-  });
+it("does not mistake posting a command for ownership or confirmed release", () => {
+  const { deps, calls } = fixture();
+  const free = { ...live, action: "ASK" as const, facts: { ...live.facts, state: "available" as const, holder_id: null } };
+  deps.current = () => free;
+  assert.equal(executeWork(input, false, opts, deps).code, 5);
+  deps.current = () => ({ ...live, kind: "native" });
+  assert.equal(executeWork(input, true, {}, deps).code, 3);
+  deps.current = () => live;
+  assert.equal(executeWork(input, true, {}, deps).code, 5);
+  let reads = 0;
+  deps.current = () => ++reads === 1 ? live : free;
+  assert.equal(executeWork(input, true, {}, deps).code, 0);
+  assert.deepEqual(calls, ["claim", "release", "release"]);
 });

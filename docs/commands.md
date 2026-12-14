@@ -14,17 +14,9 @@ Checks `git --version`, `gh auth status`, and local `claude` / `codex` availabil
 
 ## `docket init`
 
-The current generator is for legacy installations. Avoid enabling its workflows on a new project.
+Run `docket init --dry-run` at the repository root to inventory workflow changes. Run `docket init` to prepare [the two workflows](./maintainers.md#install). The old `--workflows` flag is deprecated.
 
-```bash
-docket init [--workflows] [-y, --yes]
-```
-
-Scaffolds `.specify/gates.yml` and `.specify/memory/constitution.md` (without overwriting an existing constitution). Auto-detects Node (`package.json`), Python (`pyproject.toml`), Rust (`Cargo.toml`), and Go (`go.mod`).
-
-- In an interactive TTY, prompts to confirm `install_command`, `verification.commands`, `duration_minutes`, and workflow installation.
-- `--workflows`: Copies [`docket-lease.yml`](../templates/docket-lease.yml), [`docket-verify.yml`](../templates/docket-verify.yml), and [`docket-label.yml`](../templates/docket-label.yml) into `.github/workflows/`.
-- `-y, --yes`: Accepts detected defaults without prompts.
+Add `--local` for optional local checks in `.specify/gates.yml`. Review the detected commands before trusting a project. Existing configuration and instructions remain untouched.
 
 ## `docket verify`
 
@@ -43,27 +35,13 @@ Exit 4 means a policy or command failed. Exit 6 means commands await approval. W
 
 ## `docket grab`
 
-The legacy agent flow can push a branch. Use manual review while the new ownership checks are in development.
+Run `docket grab owner/repo#42` to check ownership. An available invitation receives a claim request. Wait for confirmation and check `docket inspect owner/repo#42`. An assigned issue opens a local workspace. If a PR already exists, continue there.
 
-```bash
-docket grab <issue> --trust-project [--agent claude|codex] [--max-turns <n>] [-y, --yes]
-```
-
-`<issue>` accepts `owner/repo#42`, `#42` (auto-resolved from local `upstream`/`origin` git remote), or a full GitHub issue URL.
-
-1. Fast-fail checks issue labels (`agent-ready`) and bot-verified lease state (`user.id === 41898282`).
-2. Posts `/claim` and polls with stepped backoff until `github-actions[bot]` confirms the lease.
-3. Updates bare mirror (`~/.docket/mirrors`), creates isolated `git worktree` (`~/.docket/workspaces`), and hides `.docket/` via `--git-common-dir` `info/exclude`.
-4. Runs `setup.install_command` and executes up to **3 attempts** (initial + 2 self-correction retries) with `<untrusted_issue_spec>` isolation.
-5. Displays colorized `git diff --stat` and prompts `[y/N]` (unless `-y, --yes`) before committing, pushing with `--force-with-lease`, and opening the PR with `Closes #<num>` and `Assisted-by` trailers.
+Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. Allow one correction after a failed verification command. Review the patch yourself. Grab never pushes a branch or opens a PR.
 
 ## `docket release`
 
-```bash
-docket release <issue>
-```
-
-Accepts `owner/repo#42`, `#42`, or a full GitHub issue URL. Posts `/release` on the issue and keeps the local worktree. Preparing the same issue again resumes its branch.
+Run `docket release owner/repo#42` before a PR binds. A pending release returns exit 5 until you can confirm it with inspect. Native assignments stay in GitHub. All local files stay in place.
 
 ## `docket clean`
 
@@ -100,3 +78,9 @@ List reads issues with Docket status labels. Inspect refreshes the issue, human 
 ## Local agent results
 
 Docket checks client capabilities before sending a task. Codex uses a workspace-write sandbox and a separate final answer file. Claude Code uses structured output with its existing tool permissions. A missing or malformed answer stops the run. Review the working tree even after an interruption. Reported checks are contributor statements.
+
+## `docket submit`
+
+In a workspace prepared with grab, run `docket verify --evidence "Observed 0 files before and 2 after"`. Add `--trust-project` for approved local commands. Verify again after any edit.
+
+Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` asks before pushing the verified commit to a separate fork and opening a draft. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.
