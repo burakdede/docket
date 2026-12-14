@@ -6,9 +6,9 @@ import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { formatPreview, preview } from "./github/preview.js";
-import { Command } from "commander";
+import { Command, CommanderError } from "commander";
 import { installWorkflows, migrationPreview } from "./github/install.js";
-import { registerReads } from "./github/commands.js";
+import { registerReads, stop } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
 import { submit, verifyWorkspace } from "./git/submission.js";
@@ -124,8 +124,9 @@ ${allowedPaths.map((p) => `    - ${p}`).join("\n")}
   return { ...plan, installCmd, verifyCmds };
 }
 
-export function createProgram(): Command {
+export function createProgram(json = false): Command {
   const program = new Command();
+  if (json) program.exitOverride().configureOutput({ writeErr: () => {} });
 
   program
     .name("docket")
@@ -153,16 +154,13 @@ Examples:
     .action((repository: string, opts: { limit: string; json?: boolean }) => {
       const limit = Number(opts.limit);
       if (!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository) || !Number.isSafeInteger(limit) || limit < 1) {
-        process.exitCode = 2;
-        console.error("Expected owner/repo and a positive integer limit.");
-        return;
+        return stop(!!opts.json, 2, "Expected owner/repo and a positive integer limit.");
       }
       try {
         const report = preview(repository, limit);
         console.log(opts.json ? JSON.stringify(report) : formatPreview(report));
       } catch {
-        process.exitCode = 5;
-        console.error("Cannot read the public repository. Check gh authentication and retry.");
+        stop(!!opts.json, 5, "Cannot read the public repository. Check gh authentication and retry.");
       }
     });
 
@@ -357,9 +355,15 @@ export async function confirmDiff(promptText: string, io: {
 
 const isMain = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  createProgram()
+  const json = process.argv.slice(2).includes("--json");
+  createProgram(json)
     .parseAsync()
     .catch((err: unknown) => {
+      if (err instanceof CommanderError) {
+        if (err.exitCode !== 0) stop(json, 2, "Invalid arguments. Check the command help.");
+        return;
+      }
+      if (json) return stop(true, 5, "Unable to complete the command. Check the workspace and access.");
       console.error(`${ui.red("Error:")} ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
     });
