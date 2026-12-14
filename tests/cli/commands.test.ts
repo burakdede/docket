@@ -206,7 +206,7 @@ describe("CLI core commands", () => {
 
   it("exposes expected commands on commander program and executes in-process actions", async () => {
     const names = createProgram().commands.map((c) => c.name());
-    assert.deepEqual(names, ["doctor", "init", "verify", "clean", "completion", "grab", "release", "inspect", "list"]);
+    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "release", "inspect", "list"]);
 
     const dir = mkdtempSync(join(tmpdir(), "docket-inproc-"));
     const prevCwd = process.cwd();

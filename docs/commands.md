@@ -2,6 +2,12 @@
 
 All commands support `--help` and respect `NO_COLOR` / non-TTY environments.
 
+## `docket preview`
+
+Run `docket preview owner/repo` with an authenticated GitHub CLI before adding the workflow. It reads the 50 newest public PRs, including drafts. Change the sample with `--limit` or inspect links, dates, authors, assignments and CI metadata with `--json`.
+
+Open the linked issues to check overlapping work. A different assignee today cannot tell you who had permission when the PR opened. Incomplete links or assignment lists appear as gaps. Preview writes nothing to GitHub and sends no data to Docket.
+
 ## `docket doctor`
 
 Checks `git --version`, `gh auth status`, and local `claude` / `codex` availability. Exits `1` if `git`, `gh`, or both coding agents are missing.
