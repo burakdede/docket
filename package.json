@@ -1,7 +1,20 @@
 {
   "name": "@burakdede/docket",
   "version": "0.0.1",
-  "description": "Coordinate GitHub issue ownership and bring requested evidence to review",
+  "description": "GitHub Action and CLI for open source maintainers. Coordinate issue assignments, prevent duplicate work, and review pull requests from contributors and coding agents.",
+  "keywords": [
+    "github-actions",
+    "github-issues",
+    "pull-requests",
+    "code-review",
+    "open-source",
+    "maintainer-tools",
+    "contributor-onboarding",
+    "issue-triage",
+    "coding-agents",
+    "agent-skills",
+    "cli"
+  ],
   "license": "MIT",
   "type": "module",
   "bin": {
