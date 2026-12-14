@@ -121,5 +121,5 @@ export function githubReader(repository: string, request = api, links = relation
     return { facts, invitation, comments, pulls, ownership, throughClaim: previous?.through_claim ?? 0 };
   }
 
-  return { inspect, policy, managedIssues: links.managedIssues };
+  return { inspect, policy, defaultBranch: meta.default_branch, managedIssues: links.managedIssues };
 }
