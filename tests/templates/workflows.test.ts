@@ -112,7 +112,13 @@ describe("GitHub Actions workflow & config templates", () => {
     const release = parseYaml(readFileSync(".github/workflows/release.yml", "utf8")) as WorkflowDoc;
     assert.equal(release.name, "release");
     assert.ok(release.jobs.release);
-    assert.deepEqual(release.jobs.release.permissions, { contents: "read" });
+    for (const job of [ci.jobs.test, release.jobs.release]) {
+      assert.deepEqual(job.permissions, { contents: "read" });
+      const actions = job.steps.filter((step) => step.uses);
+      assert.equal(actions.length, 2);
+      for (const step of actions) assert.match(step.uses!, /^actions\/(checkout|setup-node)@[a-f0-9]{40}$/);
+      assert.equal(actions[0]!.with?.["persist-credentials"], false);
+    }
     assert.ok(release.jobs.release.steps.every((step) => !step.run?.includes("npm publish")));
   });
 });
