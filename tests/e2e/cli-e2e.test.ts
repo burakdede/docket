@@ -83,7 +83,7 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
 
       const jsonOut = execFileSync(
         "node",
-        [cliPath, "verify", "--base", baseSha, "--trust-base-config", "--json"],
+        [cliPath, "verify", "--trust-project", "--base", baseSha, "--trust-base-config", "--json"],
         { cwd: repoDir, encoding: "utf8" }
       );
       const report = JSON.parse(jsonOut) as GateReport;
