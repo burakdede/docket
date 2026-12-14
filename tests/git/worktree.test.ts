@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +12,6 @@ import {
   getDiffSummaryForReview,
   getWorktreePath,
   prepareIssueWorktree,
-  removeIssueWorktree,
 } from "../../src/git/worktree.js";
 
 describe("worktree & disclosure helpers", () => {
@@ -54,7 +53,7 @@ describe("worktree & disclosure helpers", () => {
     assert.match(prBody, /Assisted-by: codex via docket/);
   });
 
-  it("creates bare mirror + worktree, hides .docket/ from git status, resets cleanly, and cleans up", () => {
+  it("creates bare mirror + worktree, hides .docket/ from git status, resumes safely, and cleans up", async () => {
     const root = mkdtempSync(join(tmpdir(), "docket-wt-test-"));
     const originRepo = join(root, "origin-repo");
     const docketHome = join(root, "docket-home");
@@ -94,7 +93,6 @@ describe("worktree & disclosure helpers", () => {
       }).trim();
       assert.equal(statusOut, "");
 
-      // Re-running prepareIssueWorktree cleanly resets the worktree
       writeFileSync(join(prep1.worktreePath, "dirty.txt"), "dirty\n", "utf8");
       const prep2 = prepareIssueWorktree({
         owner: "acme",
@@ -105,15 +103,48 @@ describe("worktree & disclosure helpers", () => {
         upstreamUrl: originRepo,
         skipForkEnsure: true,
       });
-      const statusAfterReset = execFileSync("git", ["-C", prep2.worktreePath, "status", "--short"], {
+      const statusAfterResume = execFileSync("git", ["-C", prep2.worktreePath, "status", "--short"], {
         encoding: "utf8",
       }).trim();
-      assert.equal(statusAfterReset, "");
+      assert.equal(statusAfterResume, "?? dirty.txt");
 
-      // Remove and cleanAllWorktrees
-      assert.equal(cleanAllWorktrees(), 1);
-      removeIssueWorktree("acme", "widget", 15);
-      assert.equal(cleanAllWorktrees(), 0);
+      const path = prep2.worktreePath;
+      const approve = async () => true;
+      assert.equal(await cleanAllWorktrees(approve), 0);
+      rmSync(join(path, "dirty.txt"));
+      assert.equal(await cleanAllWorktrees(approve), 0);
+      rmSync(join(path, ".docket"), { recursive: true });
+      const preview = spawnSync(process.execPath, ["dist/cli.js", "clean"], { encoding: "utf8" });
+      assert.equal(preview.status, 6);
+      assert.equal(preview.stdout.split("\n")[0], path);
+      assert.ok(existsSync(path));
+      assert.equal(await cleanAllWorktrees(async (paths) => {
+        assert.deepEqual(paths, [path]);
+        return false;
+      }), 0);
+      assert.equal(await cleanAllWorktrees(async () => {
+        writeFileSync(join(path, "late.txt"), "keep");
+        return true;
+      }), 0);
+      const git = (...args: string[]) => execFileSync("git", ["-C", path, ...args], { stdio: "pipe" });
+      git("add", "late.txt");
+      git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Keep work");
+      assert.equal(await cleanAllWorktrees(approve), 0);
+      assert.ok(existsSync(join(path, "late.txt")));
+      git("update-ref", "refs/remotes/fork/docket/issue-15", "HEAD");
+      assert.equal(await cleanAllWorktrees(approve), 1);
+      assert.equal(existsSync(path), false);
+      assert.equal(await cleanAllWorktrees(approve), 0);
+      prepareIssueWorktree({
+        owner: "acme",
+        repo: "widget",
+        defaultBranch: "main",
+        issueNumber: 15,
+        contributorLogin: "alice",
+        upstreamUrl: originRepo,
+        skipForkEnsure: true,
+      });
+      assert.ok(existsSync(join(path, "late.txt")));
     } finally {
       if (prevHome === undefined) {
         delete process.env.DOCKET_HOME;
@@ -124,7 +155,7 @@ describe("worktree & disclosure helpers", () => {
     }
   });
 
-  it("reviews diff summary and executes commitPushAndCreatePr with --force-with-lease and gh shim", () => {
+  it("reviews diff summary and executes commitPushAndCreatePr with --force-with-lease and gh shim", async () => {
     const root = mkdtempSync(join(tmpdir(), "docket-pr-test-"));
     const originRepo = join(root, "origin-repo");
     const forkBare = join(root, "fork-bare.git");
@@ -217,7 +248,7 @@ describe("worktree & disclosure helpers", () => {
 
       // cleanAllWorktrees when workspaces dir does not exist returns 0
       rmSync(join(docketHome, "workspaces"), { recursive: true, force: true });
-      assert.equal(cleanAllWorktrees(), 0);
+      assert.equal(await cleanAllWorktrees(async () => true), 0);
     } finally {
       process.env.PATH = prevPath;
       if (prevHome === undefined) {

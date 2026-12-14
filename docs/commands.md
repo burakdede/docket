@@ -52,11 +52,13 @@ docket grab <issue> [--agent claude|codex] [--max-turns <n>] [-y, --yes]
 docket release <issue>
 ```
 
-Accepts `owner/repo#42`, `#42`, or a full GitHub issue URL. Posts `/release` on the issue and removes its local worktree.
+Accepts `owner/repo#42`, `#42`, or a full GitHub issue URL. Posts `/release` on the issue and keeps the local worktree. Preparing the same issue again resumes its branch.
 
 ## `docket clean`
 
-Removes all cached worktrees under `~/.docket/workspaces` (`DOCKET_HOME` overrides `~/.docket`).
+Preview eligible worktrees under `~/.docket/workspaces` and confirm removal in a terminal. Set `DOCKET_HOME` to change the storage location.
+
+Cleanup skips modified, untracked and ignored files, including local prompts. It also skips commits absent from the local upstream and fork tracking refs. Branches survive removal. Without a terminal, a pending confirmation exits with code 6.
 
 ## `docket completion`
 

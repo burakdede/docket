@@ -156,13 +156,12 @@ describe("executeGrab & executeRelease", () => {
     assert.equal(pushed, false);
   });
 
-  it("posts /release and removes local worktree on executeRelease", () => {
+  it("posts /release and preserves local worktree on executeRelease", () => {
     const events: string[] = [];
     executeRelease("https://github.com/acme/widget/issues/42", {
       parseIssueUrl: () => ({ owner: "acme", repo: "widget", issueNumber: 42 }),
       postReleaseComment: (o, r, n) => events.push(`release:${o}/${r}#${n}`),
-      removeIssueWorktree: (o, r, n) => events.push(`remove:${o}/${r}#${n}`),
     });
-    assert.deepEqual(events, ["release:acme/widget#42", "remove:acme/widget#42"]);
+    assert.deepEqual(events, ["release:acme/widget#42"]);
   });
 });

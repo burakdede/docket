@@ -32,8 +32,8 @@ npx docket grab owner/repo#42 --agent claude
 - [`docket init`](./docs/commands.md#docket-init) — Interactive setup (or `-y`) for gates, constitution, and `.github/workflows/`
 - [`docket verify`](./docs/commands.md#docket-verify) — Run deterministic diff, byte, mode, and test gates
 - [`docket grab`](./docs/commands.md#docket-grab) — Lease issue, isolate worktree, run agent (up to 3 attempts), review diff (`[y/N]`), open PR
-- [`docket release`](./docs/commands.md#docket-release) — Release an active lease and clean up the local worktree
-- [`docket clean`](./docs/commands.md#docket-clean) — Prune cached worktrees under `~/.docket/workspaces`
+- [`docket release`](./docs/commands.md#docket-release) — Release an active lease and keep the local worktree
+- [`docket clean`](./docs/commands.md#docket-clean) — Preview and confirm safe removals under `~/.docket/workspaces`
 - [`docket completion`](./docs/commands.md#docket-completion) — Generate `bash`, `zsh`, or `fish` autocomplete scripts
 
 ## Documentation & License
