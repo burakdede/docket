@@ -29,3 +29,7 @@ The queue identifies who can act next. Filter open PRs with `is:pr is:open label
 | `docket:review` | Review the patch and decide whether the evidence is convincing. |
 
 A check counts only when the name, provider and current head SHA match. Investigate missing signals or blocked approval after 30 minutes. Follow up after 14 days of author inactivity on requested changes. Time waiting for a reviewer never expires ownership.
+
+## Repair missed updates
+
+Run **Actions → Docket → Run workflow** on the default branch. The scheduled job also revisits labeled issues every six hours. Check the job summary for the current revision. If GitHub throttles reads, wait for the rate limit to reset before retrying. Avoid starting work from an old card while live reads fail.

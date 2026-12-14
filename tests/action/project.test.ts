@@ -184,3 +184,60 @@ it("starts the missing check clock on the new head and quotes evidence as data",
   data.head.sha = "c".repeat(40);
   render("checking");
 });
+
+it("retires missing invitations and disconnected PRs without posting to unmanaged work", async () => {
+  const { repair } = await import("../../src/action/repair.js");
+  const calls: number[] = [];
+  const snapshot = inspect([open]);
+  snapshot.pulls = [{ id: 8, number: 87, authorId: 1, created: 1, state: "open",
+    supported: true, draft: true, hosted: false }];
+  const comments: Comment[] = [];
+  projectIssue(snapshot, (_, __, body) => comments.push({ ...open, user: bot, id: 9, body }));
+  const read = (path: string) => path.includes("comments?") ? comments : { pull_request: {} };
+  function publish(number: number, status: string | null, body: string) {
+    assert.equal(status, null);
+    assert.match(body, /Review retired on/);
+    calls.push(number);
+  }
+  repair("acme/repo", 42, undefined, publish, () => []);
+  assert.deepEqual(calls, []);
+  repair("acme/repo", 42, inspect([open, ...comments]), publish, read);
+  assert.deepEqual(calls, [87]);
+  repair("acme/repo", 42, undefined, publish, read);
+  assert.deepEqual(calls, [87, 87, 42]);
+});
+
+it("converges after a thousand deliveries across a hundred issue queues", () => {
+  const cases = Array.from({ length: 100 }, (_, index) => {
+    const comments: Comment[] = [open];
+    const snapshot = inspect(comments);
+    snapshot.facts.issue = index + 1;
+    snapshot.facts.holder_id = index + 100;
+    snapshot.facts.state = "owned";
+    const labels = [{ name: "docket:owned", description: "Managed by Docket" }];
+    let posts = 0;
+    const publish = publisher("acme/project", () => labels, (_, method, payload) => {
+      if (method === "POST") {
+        posts++;
+        comments.push({ ...open, user: bot, id: 2, body: (payload as { body: string }).body });
+        if (index % 10 === 0) throw new Error("Throttled after POST");
+      }
+    });
+    return { snapshot, publish, comments, count: () => posts };
+  });
+  let interrupted = 0;
+  for (let delivery = 0; delivery < 1000; delivery++) {
+    const entry = cases[(delivery * 73) % 100]!;
+    try {
+      projectIssue({ ...entry.snapshot, comments: [...entry.comments] }, entry.publish);
+    } catch (error) {
+      assert.match(String(error), /Throttled/);
+      interrupted++;
+    }
+  }
+  assert.equal(interrupted, 10);
+  for (const [index, entry] of cases.entries()) {
+    assert.equal(entry.count(), 1);
+    assert.equal(findCard(entry.comments, index + 1)?.data.holder_id, index + 100);
+  }
+});

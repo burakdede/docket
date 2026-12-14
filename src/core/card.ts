@@ -15,6 +15,7 @@ const metadata = z.object({
   expires_at: z.iso.datetime().nullable(),
   head_sha: z.string().regex(/^[0-9a-f]{40}$/).optional(),
   head_since: z.iso.datetime().optional(),
+  linked_prs: z.array(z.int().positive()).max(1000).optional(),
   primary_pr: z.int().positive().nullable(),
   primary_id: z.int().positive().nullable(),
   author_id: z.int().positive().nullable(),
