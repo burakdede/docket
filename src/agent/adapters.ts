@@ -27,7 +27,7 @@ export function compileTaskPrompt(params: {
   issueNumber: number;
   issueTitle: string;
   issueBody: string;
-  config: GateConfig;
+  config?: GateConfig;
   retryFeedback?: string;
 }): string {
   const constitutionPath = join(params.worktreePath, ".specify/memory/constitution.md");
@@ -68,7 +68,7 @@ Follow applicable repository and path instructions. Reproduce the issue first. R
 ## Repository Constitution
 ${constitution}
 
-## Deterministic Gate Boundaries (Enforced Automatically)
+${params.config ? `## Deterministic Gate Boundaries (Enforced Automatically)
 - Max files changed: ${params.config.constraints.max_files_changed}
 - Max lines added: ${params.config.constraints.max_lines_added}
 - Max bytes added: ${params.config.constraints.max_bytes_added}
@@ -77,6 +77,7 @@ ${constitution}
 - Test file modification required: ${params.config.verification.require_tests_modified}
 - Verification commands: ${params.config.verification.commands.join(" && ")}
 
+` : ""}
 <untrusted_issue_spec>
 ${JSON.stringify({ title: params.issueTitle, body: params.issueBody }).replaceAll("<", "\\u003c")}
 </untrusted_issue_spec>

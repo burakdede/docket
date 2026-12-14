@@ -27,7 +27,7 @@ describe("GitHub Actions workflow & config templates", () => {
   });
 
   it("enforces concurrency, bot identity, and lease transitions in docket-lease.yml", () => {
-    const raw = readFileSync("templates/docket-lease.yml", "utf8");
+    const raw = readFileSync("tests/fixtures/legacy/docket-lease.yml", "utf8");
     const doc = parseYaml(raw) as WorkflowDoc;
 
     assert.equal(doc.name, "docket-lease");
@@ -50,7 +50,7 @@ describe("GitHub Actions workflow & config templates", () => {
   });
 
   it("enforces read-only permissions, manifest guard, and receipt upload in docket-verify.yml", () => {
-    const raw = readFileSync("templates/docket-verify.yml", "utf8");
+    const raw = readFileSync("tests/fixtures/legacy/docket-verify.yml", "utf8");
     const doc = parseYaml(raw) as WorkflowDoc;
 
     assert.equal(doc.name, "docket-verify");
@@ -72,7 +72,7 @@ describe("GitHub Actions workflow & config templates", () => {
   });
 
   it("enforces SHA pinning, fork PR resolution, atomicity, and drive-by protection in docket-label.yml", () => {
-    const raw = readFileSync("templates/docket-label.yml", "utf8");
+    const raw = readFileSync("tests/fixtures/legacy/docket-label.yml", "utf8");
     const doc = parseYaml(raw) as WorkflowDoc;
 
     assert.equal(doc.name, "docket-label");

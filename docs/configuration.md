@@ -20,7 +20,7 @@ verification:
   commands:
     - "npm run typecheck"
     - "npm test"
-  require_tests_modified: true
+  require_tests_modified: false
   test_patterns:
     - "**/*.test.*"
     - "**/*.spec.*"
