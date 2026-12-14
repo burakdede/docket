@@ -128,3 +128,31 @@ it("flattens GitHub pages and rejects a failed process", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("retains the sponsor when a provider replaces them and rejects unrelated bot PRs", () => {
+  const agent = { id: 33, login: "agent[bot]", type: "Bot" };
+  const confirmation = comment(6, "/docket primary #87");
+  const discussion = [open, comment(3, "Ready", lee)];
+  let sender = agent;
+  let sponsor = true;
+  function read(path: string) {
+    if (path.endsWith("issues/42")) return { ...request(path) as object, assignees: [agent] };
+    if (path.endsWith("pulls/87")) return { ...request(path) as object, user: sender };
+    if (path.includes("comments?")) return discussion;
+    if (path.includes("events?")) return [
+      ...(sponsor ? [{ event: "assigned", created_at: assign.created_at, assignee: lee }] : []),
+      { event: "assigned", created_at: comment(3, "").created_at, assignee: agent },
+    ];
+    return request(path);
+  }
+  const inspect = () => githubReader(repo, read, links).inspect(42)!;
+  assert.equal(inspect().facts.state, "attention");
+  discussion.push(confirmation);
+  assert.equal(inspect().facts.state, "bound");
+  assert.deepEqual(inspect().ownership.binding, { id: 88, authorId: agent.id, sponsorId: lee.id });
+  sender = { ...agent, id: 77 };
+  assert.equal(inspect().facts.state, "attention");
+  sender = agent;
+  sponsor = false;
+  assert.equal(inspect().facts.state, "attention");
+});

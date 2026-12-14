@@ -23,6 +23,8 @@ describe("CLI distribution", () => {
       const pkg = JSON.parse(readFileSync(manifest, "utf8"));
       assert.equal(pkg.name, "@burakdede/docket");
       assert.equal(pkg.version, version.trim());
+      assert.equal(pkg.private, undefined);
+      assert.deepEqual(pkg.publishConfig, { access: "public", tag: "preview" });
       assert.equal(pkg.repository.url, "git+https://github.com/burakdede/docket.git");
     } finally {
       rmSync(dir, { recursive: true, force: true });

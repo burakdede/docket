@@ -1,16 +1,5 @@
 version: 1
 
-lease:
-  duration_minutes: 120              # Exclusive lock duration (min: 15, max: 480)
-  enforce_on_labeled_issues: true    # Require active lease for PRs closing `agent-ready` issues
-  auto_close_unleased_prs: false     # If true, CI closes unleased drive-by PRs on `agent-ready` issues
-
-disclosure:
-  append_trailer: true               # Appends `Assisted-by: <agent> via docket` to commit & PR body
-
-setup:
-  install_command: "npm ci --ignore-scripts"
-
 verification:
   commands:                          # Executed sequentially; all must exit 0
     - "npm run typecheck"

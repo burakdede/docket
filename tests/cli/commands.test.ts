@@ -57,7 +57,10 @@ describe("CLI core commands", () => {
       assert.ok("installCmd" in pyRes);
       assert.equal(pyRes.installCmd, "pip install -e .[dev]");
       assert.deepEqual(pyRes.verifyCmds, ["pytest"]);
-      GateConfigSchema.parse(parseYaml(readFileSync(join(pyDir, ".specify/gates.yml"), "utf8")));
+      const generated = parseYaml(readFileSync(join(pyDir, ".specify/gates.yml"), "utf8"));
+      GateConfigSchema.parse(generated);
+      assert.deepEqual(Object.keys(generated), ["version", "verification", "constraints"]);
+      assert.equal(generated.verification.require_tests_modified, false);
 
       // Go repo fixture with existing constitution & --workflows
       const goDir = join(dir, "go");
@@ -162,6 +165,11 @@ describe("CLI core commands", () => {
       assert.equal(okDoc.status, 0);
       assert.match(okDoc.stdout, /Available agents: claude/);
 
+      rmSync(join(binDir, "claude"));
+      const manual = spawnSync(process.execPath, [cliPath, "doctor"], { env: { PATH: binDir }, encoding: "utf8" });
+      assert.equal(manual.status, 0);
+      assert.match(manual.stdout, /optional/i);
+
       // Empty PATH -> failing doctor
       const failDoc = spawnSync(process.execPath, [cliPath, "doctor"], {
         env: { PATH: join(dir, "empty-bin") },
@@ -208,7 +216,7 @@ describe("CLI core commands", () => {
 
   it("exposes expected commands on commander program and executes in-process actions", async () => {
     const names = createProgram().commands.map((c) => c.name());
-    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "release", "inspect", "list"]);
+    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "release", "submit", "inspect", "list"]);
 
     const dir = mkdtempSync(join(tmpdir(), "docket-inproc-"));
     const prevCwd = process.cwd();

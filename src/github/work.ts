@@ -3,6 +3,7 @@ import { z } from "zod";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
 import { runAllGates } from "../gate/runner.js";
+import { remember } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
 import { parseIssueUrl } from "./lease.js";
 import { api, githubReader } from "./read.js";
@@ -26,7 +27,7 @@ export function current(target: Target, request = api, reader = githubReader) {
   const action = nextAction(facts, actor.id, Date.now());
   return {
     actor, action, facts, digest: invitation.brief.digest, kind: ownership.grant?.kind,
-    branch: source.defaultBranch, heading: source.policy.evidence_heading,
+    scope: facts.scope ? source.policy.scopes[facts.scope] : undefined, branch: source.defaultBranch, heading: source.policy.evidence_heading,
     url: `https://github.com/${target.repository}/issues/${target.issueNumber}#issuecomment-${invitation.sourceId}`,
   };
 }
@@ -44,7 +45,7 @@ function base(cwd: string, branch: string) {
     { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 }
 
-const defaults = { current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
+const defaults = { remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
 type Options = { agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
@@ -82,6 +83,8 @@ export function executeWork(input: string, release: boolean, opts: Options, deps
       ...target, defaultBranch: live.branch, contributorLogin: actor.login, skipForkEnsure: true,
     });
     const baseRef = deps.base(worktreePath, live.branch);
+    deps.remember(worktreePath, { issue: target.repository + "#" + target.issueNumber, base: baseRef,
+      actor: actor.id, repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent });
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
     const message = `${brief}\n\nWorkspace ${worktreePath}`;
     if (!agent) return { code: 0, message, worktreePath, baseRef, facts };

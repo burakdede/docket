@@ -7,10 +7,12 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { formatPreview, preview } from "./github/preview.js";
 import { Command } from "commander";
-import { installWorkflows } from "./github/install.js";
+import { installWorkflows, migrationPreview } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
+import { submit, verifyWorkspace } from "./git/submission.js";
+import { workspace } from "./git/workspace.js";
 import { cleanAllWorktrees } from "./git/worktree.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
 import { failLine, okLine, ui } from "./ui/terminal.js";
@@ -33,7 +35,6 @@ export interface InitOptions {
   local?: boolean;
   installCmd?: string;
   verifyCmds?: string[];
-  durationMinutes?: number;
 }
 
 /**
@@ -86,21 +87,9 @@ export function initRepository(options: InitOptions = {}) {
   const installCmd = options.installCmd ?? detected.installCmd;
   const verifyCmds = options.verifyCmds?.length ? options.verifyCmds : detected.verifyCmds;
   const allowedPaths = detected.allowedPaths;
-  const durationMinutes = options.durationMinutes ?? 120;
 
   mkdirSync(local, { recursive: true });
   const gatesYaml = `version: 1
-
-lease:
-  duration_minutes: ${durationMinutes}
-  enforce_on_labeled_issues: true
-  auto_close_unleased_prs: false
-
-disclosure:
-  append_trailer: true
-
-setup:
-  install_command: "${installCmd}"
 
 verification:
   commands:
@@ -205,9 +194,7 @@ Examples:
         (bin) => spawnSync(bin, ["--version"], { stdio: "ignore" }).status === 0
       );
       if (agents.length === 0) {
-        failLine("Local coding agent", "(install 'claude' or 'codex' CLI)");
-        process.exitCode = 1;
-        allOk = false;
+        console.log("Coding agents are optional. Continue with a manual workspace.");
       } else {
         okLine(`Available agents: ${agents.join(", ")}`);
       }
@@ -215,7 +202,7 @@ Examples:
       if (allOk) {
         console.log(
           ui.dim(
-            "\nNext: Run 'docket grab owner/repo#42' to claim an issue, or 'docket init' in a repo to set up gates."
+            "\nRun 'docket inspect owner/repo#42' to check ownership or 'docket init --dry-run' to preview installation."
           )
         );
       } else {
@@ -233,6 +220,11 @@ Examples:
       if (opts.workflows) console.error("--workflows is deprecated. Use docket init.");
       try {
         const plan = initRepository(opts);
+        if (opts.dryRun) {
+          const preview = migrationPreview(process.cwd());
+          if (preview) console.log("Review these optional .github/docket.yml additions. Existing local gates stay in place.\n" +
+            preview.trimEnd().split("\n").map((line) => "+ " + line).join("\n"));
+        }
         if (plan.blocked.length) console.log("Resolve before installation:", plan.blocked.join(", "));
         console.log(opts.dryRun ? "Would install" : "Installed", plan.copiedWorkflows.join(", ") || "no new workflows");
         console.log("Review the workflow diff and merge it before commenting /docket open on one issue.");
@@ -252,7 +244,9 @@ Examples:
     .option("--output <path>", "Write JSON gate report to path")
     .option("--json", "Print JSON gate report to stdout", false)
     .action((opts: { base: string; trustProject?: boolean; evidence?: string; trustBaseConfig?: boolean; output?: string; json?: boolean }) => {
-      const report = runAllGates({
+      const cwd = process.cwd();
+      const work = workspace(cwd);
+      const report = work ? verifyWorkspace(cwd, work, opts) : runAllGates({
         baseRef: opts.base,
         trustProject: opts.trustProject,
         evidence: opts.evidence,
@@ -260,6 +254,7 @@ Examples:
         outputJsonPath: opts.output,
       });
 
+      if (work && opts.output) writeFileSync(opts.output, JSON.stringify(report, null, 2));
       if (opts.json) {
         console.log(JSON.stringify(report));
       } else {
@@ -321,6 +316,30 @@ Examples:
     });
   }
 
+  program.command("submit")
+    .description("Preview a verified patch and confirm a draft on your fork")
+    .option("--title <title>", "Draft PR title")
+    .option("--template <path>", "Select a repository PR template")
+    .option("--json", "Preview without publishing")
+    .action(async (opts) => {
+      let preview;
+      try {
+        const url = await submit(process.cwd(), opts, async (value) => {
+          preview = value;
+          if (opts.json) return false;
+          console.log(value.patch, value.draft.title, value.draft.body);
+          return !!input.isTTY && !!output.isTTY && await confirmDiff("Push this commit and open a draft? [y/N] ");
+        });
+        if (opts.json) console.log(JSON.stringify(preview));
+        if (url) console.log(url);
+        else process.exitCode = 6;
+      } catch {
+        process.exitCode = 5;
+        const reason = "Check your workspace, GitHub access, template and verified evidence before retrying.";
+        if (opts.json) console.log(JSON.stringify({ reason }));
+        else console.error(reason);
+      }
+    });
   registerReads(program);
   return program;
 }

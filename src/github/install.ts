@@ -1,7 +1,22 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const pin = "1b503e34d77498470e1596b1b012b15a1065f0b9";
+import { stringify } from "yaml";
+import { loadGateConfig } from "../gate/schema.js";
+import { parsePolicy } from "../core/policy.js";
+
+export function migrationPreview(cwd: string) {
+  const local = join(cwd, ".specify");
+  const path = join(local, "gates.yml");
+  if (!lstatSync(local, { throwIfNoEntry: false })?.isDirectory() ||
+      !lstatSync(path, { throwIfNoEntry: false })?.isFile()) return;
+  const { allowed_paths, forbidden_paths } = loadGateConfig({ cwd }).constraints;
+  const candidate = stringify({ version: 1, scopes: { imported: { allow: allowed_paths, deny: forbidden_paths } } });
+  parsePolicy(candidate);
+  return candidate;
+}
+
+const pin = "d5ea2598112d7f2267fff010f002cde6629a70dd";
 
 export function installWorkflows(cwd: string, templates: string, dryRun: boolean) {
   const folder = join(cwd, ".github/workflows");

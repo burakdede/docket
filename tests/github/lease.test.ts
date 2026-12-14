@@ -10,11 +10,10 @@ import {
   getAuthenticatedUser,
   getDefaultBranch,
   GITHUB_ACTIONS_BOT_ID,
-  parseIssueUrl,
   postReleaseComment,
-  resolveRepoFromGitRemote,
   type GhClient,
-} from "../../src/github/lease.js";
+} from "../fixtures/legacy/lease.js";
+import { parseIssueUrl, resolveRepoFromGitRemote } from "../../src/github/lease.js";
 
 describe("parseIssueUrl", () => {
   it("parses standard GitHub issue URLs with optional query or fragment", () => {

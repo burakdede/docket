@@ -10,7 +10,7 @@ Open the linked issues to check overlapping work. A different assignee today can
 
 ## `docket doctor`
 
-Checks `git --version`, `gh auth status`, and local `claude` / `codex` availability. Exits `1` if `git`, `gh`, or both coding agents are missing.
+Checks `git --version`, `gh auth status`, and local `claude` / `codex` availability. Exits `1` if Git or authenticated GitHub CLI access is missing. Coding agents are optional.
 
 ## `docket init`
 
@@ -78,3 +78,9 @@ List reads issues with Docket status labels. Inspect refreshes the issue, human 
 ## Local agent results
 
 Docket checks client capabilities before sending a task. Codex uses a workspace-write sandbox and a separate final answer file. Claude Code uses structured output with its existing tool permissions. A missing or malformed answer stops the run. Review the working tree even after an interruption. Reported checks are contributor statements.
+
+## `docket submit`
+
+In a workspace prepared with grab, run `docket verify --evidence "Observed 0 files before and 2 after"`. Add `--trust-project` for approved local commands. Verify again after any edit.
+
+Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` asks before pushing the verified commit to a separate fork and opening a draft. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.
