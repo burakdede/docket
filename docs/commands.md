@@ -8,17 +8,9 @@ Checks `git --version`, `gh auth status`, and local `claude` / `codex` availabil
 
 ## `docket init`
 
-The current generator is for legacy installations. Avoid enabling its workflows on a new project.
+Run `docket init --dry-run` at the repository root to inventory workflow changes. Run `docket init` to prepare [the two workflows](./maintainers.md#install). The old `--workflows` flag is deprecated.
 
-```bash
-docket init [--workflows] [-y, --yes]
-```
-
-Scaffolds `.specify/gates.yml` and `.specify/memory/constitution.md` (without overwriting an existing constitution). Auto-detects Node (`package.json`), Python (`pyproject.toml`), Rust (`Cargo.toml`), and Go (`go.mod`).
-
-- In an interactive TTY, prompts to confirm `install_command`, `verification.commands`, `duration_minutes`, and workflow installation.
-- `--workflows`: Copies [`docket-lease.yml`](../templates/docket-lease.yml), [`docket-verify.yml`](../templates/docket-verify.yml), and [`docket-label.yml`](../templates/docket-label.yml) into `.github/workflows/`.
-- `-y, --yes`: Accepts detected defaults without prompts.
+Add `--local` for optional local checks in `.specify/gates.yml`. Review the detected commands before trusting a project. Existing configuration and instructions remain untouched.
 
 ## `docket verify`
 

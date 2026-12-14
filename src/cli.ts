@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
+import { installWorkflows } from "./github/install.js";
 import { registerReads } from "./github/commands.js";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "./agent/adapters.js";
 import { runAllGates, type GateReport } from "./gate/runner.js";
@@ -40,7 +41,8 @@ function resolveTemplatesDir(): string {
 
 export interface InitOptions {
   cwd?: string;
-  workflows?: boolean;
+  dryRun?: boolean;
+  local?: boolean;
   installCmd?: string;
   verifyCmds?: string[];
   durationMinutes?: number;
@@ -85,25 +87,20 @@ export function detectEcosystem(cwd: string = process.cwd()): {
   return { installCmd, verifyCmds, allowedPaths };
 }
 
-/**
- * Detects repository ecosystem and scaffolds `.specify/gates.yml`,
- * `.specify/memory/constitution.md`, and optionally `.github/workflows/docket-*.yml`.
- */
-export function initRepository(options: InitOptions = {}): {
-  installCmd: string;
-  verifyCmds: string[];
-  copiedWorkflows: string[];
-} {
+export function initRepository(options: InitOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
+  const local = join(cwd, ".specify");
+  const stat = lstatSync(local, { throwIfNoEntry: false });
+  if (options.local && stat && !stat.isDirectory()) throw new Error("Expected a real .specify directory");
+  const plan = installWorkflows(cwd, resolveTemplatesDir(), !!options.dryRun);
+  if (!options.local || options.dryRun) return plan;
   const detected = detectEcosystem(cwd);
   const installCmd = options.installCmd ?? detected.installCmd;
   const verifyCmds = options.verifyCmds?.length ? options.verifyCmds : detected.verifyCmds;
   const allowedPaths = detected.allowedPaths;
   const durationMinutes = options.durationMinutes ?? 120;
 
-  mkdirSync(join(cwd, ".specify/memory"), { recursive: true });
-  mkdirSync(join(cwd, ".github/workflows"), { recursive: true });
-
+  mkdirSync(local, { recursive: true });
   const gatesYaml = `version: 1
 
 lease:
@@ -120,7 +117,7 @@ setup:
 verification:
   commands:
 ${verifyCmds.map((c) => `    - "${c}"`).join("\n")}
-  require_tests_modified: true
+  require_tests_modified: false
   test_patterns:
     - "**/*.test.*"
     - "**/*.spec.*"
@@ -145,79 +142,9 @@ ${allowedPaths.map((p) => `    - ${p}`).join("\n")}
     - "yarn.lock"
 `;
 
-  writeFileSync(join(cwd, ".specify/gates.yml"), gatesYaml, "utf8");
-
-  const constitutionPath = join(cwd, ".specify/memory/constitution.md");
-  if (!existsSync(constitutionPath)) {
-    writeFileSync(
-      constitutionPath,
-      "# Repository Constitution\n\n- Keep diffs focused strictly on the issue specification.\n- Add unit tests covering normal behavior and edge cases.\n- Do not modify dependency manifests or CI workflows.\n",
-      "utf8"
-    );
-  }
-
-  const copiedWorkflows: string[] = [];
-  if (options.workflows) {
-    const templatesDir = resolveTemplatesDir();
-    for (const file of ["docket-lease.yml", "docket-verify.yml", "docket-label.yml"]) {
-      const src = join(templatesDir, file);
-      if (existsSync(src)) {
-        copyFileSync(src, join(cwd, ".github/workflows", file));
-        copiedWorkflows.push(file);
-      }
-    }
-  }
-
-  return { installCmd, verifyCmds, copiedWorkflows };
-}
-
-/**
- * Interactive TTY prompt flow for `docket init`, confirming ecosystem defaults.
- */
-export async function promptInitOptions(
-  detected: { installCmd: string; verifyCmds: string[] },
-  initialCopyWorkflows: boolean,
-  ask: (q: string) => Promise<string>
-): Promise<InitWizardResult> {
-  let installCmd = detected.installCmd;
-  let verifyCmds = detected.verifyCmds;
-  let durationMinutes = 120;
-  let copyWorkflows = initialCopyWorkflows;
-
-  console.log(ui.bold("docket interactive setup"));
-  const installAns = await ask(`Install command [${installCmd}]: `);
-  if (installAns.trim()) installCmd = installAns.trim();
-
-  const verifyDefault = verifyCmds.join(", ");
-  const verifyAns = await ask(`Verification commands (comma-separated) [${verifyDefault}]: `);
-  if (verifyAns.trim()) {
-    verifyCmds = verifyAns
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  const durAns = await ask(`Lease duration in minutes [${durationMinutes}]: `);
-  if (durAns.trim()) {
-    const parsed = Number.parseInt(durAns.trim(), 10);
-    if (!Number.isNaN(parsed) && parsed >= 15 && parsed <= 480) {
-      durationMinutes = parsed;
-    }
-  }
-
-  if (!copyWorkflows) {
-    const wfAns = await ask("Install GitHub Actions workflows into .github/workflows/? [Y/n]: ");
-    copyWorkflows = wfAns.trim().toLowerCase() !== "n";
-  }
-
-  return { installCmd, verifyCmds, durationMinutes, copyWorkflows };
-}
-
-export interface InitWizardResult {
-  installCmd: string;
-  verifyCmds: string[];
-  durationMinutes: number;
-  copyWorkflows: boolean;
+  const path = join(local, "gates.yml");
+  if (!existsSync(path)) writeFileSync(path, gatesYaml, { flag: "wx" });
+  return { ...plan, installCmd, verifyCmds };
 }
 
 export function createProgram(): Command {
@@ -225,14 +152,14 @@ export function createProgram(): Command {
 
   program
     .name("docket")
-    .description("Spec-first, lease-protected open-source contributions for AI coding agents")
+    .description("Coordinate issue ownership and review evidence on GitHub")
     .version("0.0.1")
     .addHelpText(
       "after",
       `
 Examples:
   $ docket doctor
-  $ docket init --workflows
+  $ docket init --dry-run
   $ docket verify --base origin/main
   $ docket grab owner/repo#42 --agent claude
   $ docket grab #42                          # auto-resolves repo from git remote
@@ -289,47 +216,20 @@ Examples:
 
   program
     .command("init")
-    .description("Scaffold .specify/gates.yml and .specify/memory/constitution.md in current repo")
-    .option("--workflows", "Copy docket GitHub Actions workflow templates into .github/workflows", false)
-    .option("-y, --yes", "Accept detected defaults without interactive prompts", false)
-    .action(async (opts: { workflows?: boolean; yes?: boolean }) => {
-      const detected = detectEcosystem();
-      let initOpts: InitWizardResult = {
-        installCmd: detected.installCmd,
-        verifyCmds: detected.verifyCmds,
-        durationMinutes: 120,
-        copyWorkflows: Boolean(opts.workflows),
-      };
-
-      if (!opts.yes && process.stdin.isTTY && process.stdout.isTTY) {
-        const rl = createInterface({ input, output });
-        try {
-          initOpts = await promptInitOptions(detected, initOpts.copyWorkflows, (q) => rl.question(q));
-        } finally {
-          rl.close();
-        }
-      }
-
-      const result = initRepository({
-        workflows: initOpts.copyWorkflows,
-        installCmd: initOpts.installCmd,
-        verifyCmds: initOpts.verifyCmds,
-        durationMinutes: initOpts.durationMinutes,
-      });
-      okLine("Initialized .specify/gates.yml and .specify/memory/constitution.md");
-      if (result.copiedWorkflows.length > 0) {
-        okLine("Installed .github/workflows/", result.copiedWorkflows.join(", "));
-        console.log(
-          ui.dim(
-            "Next: Create 'agent-ready', 'leased', and 'ready-to-merge' labels on GitHub, customize .specify/gates.yml, and run 'docket verify --base HEAD'."
-          )
-        );
-      } else {
-        console.log(
-          ui.dim(
-            "Next: Run 'docket init --workflows -y' to install GitHub Actions workflows, or 'docket verify --base HEAD' to test local gates."
-          )
-        );
+    .description("Prepare GitHub workflows for review")
+    .option("--workflows", "Deprecated. Workflows are installed by default")
+    .option("--local", "Add optional local checks if absent")
+    .option("--dry-run", "Inventory workflow changes without writing files")
+    .action((opts: InitOptions & { workflows?: boolean }) => {
+      if (opts.workflows) console.error("--workflows is deprecated. Use docket init.");
+      try {
+        const plan = initRepository(opts);
+        if (plan.blocked.length) console.log("Resolve before installation:", plan.blocked.join(", "));
+        console.log(opts.dryRun ? "Would install" : "Installed", plan.copiedWorkflows.join(", ") || "no new workflows");
+        console.log("Review the workflow diff and merge it before commenting /docket open on one issue.");
+      } catch (error) {
+        process.exitCode = 2;
+        console.error((error as Error).message);
       }
     });
 
