@@ -134,7 +134,7 @@ export function githubReader(repository: string, request = api, links = relation
     const facts = describeIssue({
       ...invitation, number, repositoryId: meta.id, ownership, pulls, observedAt,
     });
-    return { facts, invitation, comments, pulls, ownership, throughClaim: previous?.through_claim ?? 0 };
+    return { facts, invitation, comments, pulls, ownership, mayManage, throughClaim: previous?.through_claim ?? 0 };
   }
 
   return { inspect, policy, defaultBranch: meta.default_branch, managedIssues: links.managedIssues };

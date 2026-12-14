@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCommand } from "../core/invitation.js";
 import { findCard, marker } from "../core/card.js";
 import { readEvidence } from "../core/evidence.js";
 import type { Pull } from "../core/ownership.js";
@@ -84,8 +85,8 @@ export function projectReview(
   }
   const outstanding = [...latest.values()].filter((item) => item.state === "CHANGES_REQUESTED");
   const ready = comments.findLast((entry) => entry.user.type === "User" && entry.created_at === entry.updated_at &&
-    (entry.user.id === pr.authorId || entry.user.id === facts.holder_id) &&
-    entry.body.split(/\r?\n/)[0] === "/docket ready");
+    parseCommand("created", entry.user.type, entry.body)?.kind === "ready" &&
+    (entry.user.id === pr.authorId || entry.user.id === facts.holder_id || snapshot.mayManage(entry.user)));
   const requestedChanges = outstanding.some((item) => !ready || item.submitted_at >= ready.created_at);
   const checks = assessChecks(policy.checks, head, policy.checks.length ? latestChecks(root, head, read) : []);
   const attention: string[] = [];
