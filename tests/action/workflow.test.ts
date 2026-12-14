@@ -10,7 +10,8 @@ it("keeps all mutations in the resolved issue queue without a fork checkout", ()
   assert.equal(workflow.permissions.issues, "read");
   assert.equal(reconcile.permissions.issues, "write");
   assert.equal(reconcile.permissions.contents, "read");
-  assert.equal(reconcile.permissions["pull-requests"], "read");
+  assert.equal(workflow.permissions["pull-requests"], "read");
+  assert.equal(reconcile.permissions["pull-requests"], "write");
   assert.equal(reconcile.needs, "route");
   assert.equal(reconcile.strategy.matrix.issue, "${{ fromJSON(needs.route.outputs.issues) }}");
   assert.deepEqual(reconcile.concurrency, { group: "docket-issue-${{ matrix.issue }}", queue: "max" });
