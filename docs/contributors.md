@@ -4,7 +4,7 @@ Read the project’s contribution and security policies first. Use its private r
 
 **Before editing**, check the assignee and linked PRs. If the issue is free, propose an approach and wait for confirmation. A copied comment can be stale. Give an agent the same issue, project instructions and limits you would use yourself.
 
-**Before requesting review**, reproduce the problem where possible. Keep the patch focused. In the existing test section, explain what you observed.
+**Before requesting review**, reproduce the problem where possible. Keep the patch focused. Target the default branch and link one issue in the PR description with `Fixes #42` (use your issue number). Describe what you observed under `## Evidence` or the project’s [configured heading](./invitations.md#optional-repository-settings).
 
 > With one edited file and one untracked test, the count changed from 0 to 2. The index tree stayed identical. I verified this on macOS and haven’t tried Linux.
 

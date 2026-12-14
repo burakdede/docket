@@ -1,27 +1,39 @@
 # Review one outside fix
 
-Start with a small issue in an area you maintain. Keep your existing templates, assignment bot, CI and branch rules.
-
-1. **Check for overlap.** Look at the issue’s assignees and linked PRs. If someone owns the fix, direct new volunteers to reproduction or review.
-2. **Name the decision.** Use the [example brief](../README.md#start-with-one-issue). Ask for the smallest observation that would distinguish a fix from a plausible patch.
-3. **Choose a contributor.** Invite a short approach, then assign one person in GitHub. If the goal changes, ask the assignee to confirm the new scope before continuing.
-4. **Review the evidence.** Compare the reported result with the exact diff and CI for the current commit. Check the assertion yourself. For the file-count example, ask whether partially staged files survive.
-
-Request changes on the same PR. Compare the next commit against the version you reviewed. If a force push removed that comparison, review the full diff.
-
 ## Install
 
-Build the [CLI](../README.md#local-development). At your public repository root, run `docket init --dry-run`, then `docket init`. Review and merge both files under `.github/workflows/` together. Existing issues stay untouched until a maintainer posts `/docket open`.
+Build the preview from this repository with Git, Node.js 24, and npm. The unscoped npm package `docket` belongs to another project.
+
+```sh
+git clone https://github.com/burakdede/docket.git
+cd docket
+npm ci --ignore-scripts
+npm run build
+npm pack
+npm install --global ./burakdede-docket-0.0.1.tgz
+docket --version
+```
+
+Expect `0.0.1`. Sign in with `gh auth login` for GitHub reads. You can now [try the demo](../README.md#try-the-cli-on-a-live-issue).
+
+### Enable Docket in your project
+
+Switch to the root of your own public repository. If you have existing Docket workflows, [check for legacy leases](#move-from-legacy-leases) first.
+
+```sh
+docket init --dry-run
+docket init
+```
+
+Review and merge both files under `.github/workflows/` together. Existing issues stay untouched until a maintainer posts `/docket open`.
 
 The [PR signal](../templates/docket_signal.yml) has no token permissions. The [writer](../templates/docket.yml) reads fresh GitHub data without checking out PR code. Only reconciliation gets issue and PR write access to maintain comments and labels. Keep both Action references pinned to the same reviewed commit. Include GitHub Actions in Dependabot or Renovate updates and review permission changes. [Why two workflows?](./adr/0003-pr-signals.md)
 
-## Existing installations
+## First invitation
 
-Keep existing workspaces and leases until you’ve confirmed who owns each open change. Avoid adding the legacy workflow templates to a new project. Their labels and local receipts cannot establish readiness.
+Check assignees and linked PRs for overlap. For a wider sample, [preview recent contributions](./commands.md#docket-preview). Pick a small issue and [post the brief](../README.md#start-with-one-issue). Assign one person after agreeing on an approach.
 
-## Distribution
-
-Use the [local build](../README.md#local-development). Release CI checks the tag and package without publishing.
+Review the reported result against the diff and current CI. For the file-count example, check whether partially staged files survive. Request changes on the same PR. If a force push makes the previous comparison unavailable, review the full diff.
 
 ## Review queue
 

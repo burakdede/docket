@@ -1,6 +1,6 @@
 # Invitation policy
 
-The repository workflow is under development. The parser accepts an invitation on the first line of a new human comment.
+Put the command on the first line of a new issue comment. Edits and quoted commands are ignored.
 
 ```text
 /docket open
@@ -12,6 +12,19 @@ Evidence: Show file counts and compare the index before and after.
 Omit the fields to reuse the issue title and body. An empty issue needs a goal. Repeat `Exclude:` for multiple constraints. Add `Review:` for a specific question. An explicit goal makes the comment the source of the brief.
 
 Selection is the default. Use `/docket open self` for self-service work. A claim lasts 72 hours and each contributor may hold one per repository. A request alone grants no permission.
+
+## Issue commands
+
+| Command | Who can use it |
+| --- | --- |
+| `/docket open` | Maintainers publish or refresh the brief. |
+| `/docket assign @lee` | Maintainers select someone who has commented on the issue. |
+| `/docket accept` | The holder confirms a revised brief. |
+| `/docket primary #87` | Maintainers select a linked PR after checking its author. |
+| `/docket pause` or `/docket resume` | Maintainers stop or restart new work. |
+| `/docket withdraw` | Maintainers retire the invitation. Existing assignments and PRs stay in GitHub. |
+
+For time-limited work, see [temporary claims](#temporary-claims).
 
 ## Optional repository settings
 
@@ -32,7 +45,7 @@ An invalid update suspends decisions. The last valid policy remains available fo
 
 ## Review evidence
 
-Use the existing test section or add an Evidence heading. Report what changed, link the run and state any limitations. An unchecked box or placeholder leaves the request open. [Template handling](./adr/0001-preserve-pr-templates.md) preserves the author’s sign-off.
+Use `## Evidence` by default. To reuse a different heading, set `evidence_heading` to its exact text. Report what changed, link the run and state any limitations. An unchecked box or placeholder leaves the request open. [Template handling](./adr/0001-preserve-pr-templates.md) preserves the author’s sign-off.
 
 A scoped review checks both names of a move and includes deletions. Deny rules take precedence. Incomplete results and changes larger than 3,000 files require attention. Unscoped work lists paths without a compliance verdict.
 
