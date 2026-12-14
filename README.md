@@ -24,6 +24,8 @@ See the [maintainer guide](./docs/maintainers.md) for a first review and [invita
 
 Confirm the assignment before editing or starting an agent. If a PR already exists, continue there. Follow the [contributor guide](./docs/contributors.md) to report what changed and what you could not verify.
 
+For an existing agent session, paste the issue URL and ask it to check ownership first. The optional [Docket skill](./skills/docket/SKILL.md) explains when to stop and how to resume a review.
+
 ## Local development
 
 The unscoped npm package belongs to another project. Build this checkout with Node.js 24 and Git.
