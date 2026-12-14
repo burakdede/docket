@@ -1,52 +1,37 @@
-# docket
+# Docket
 
-**Stop AI drive-by PRs. Ship spec-verified contributions.**
+Invite help on a GitHub issue, make ownership visible and put the evidence a reviewer needs beside the diff.
 
-AI coding agents made opening pull requests free — and reviewing them expensive.
+**v0.0.1 is in development.** You can try the workflow today with an issue, a GitHub assignment and your existing CI. Automated coordination is still in progress.
 
-- **For Maintainers:** Stop drowning in unvetted diffs, duplicate attempts on the same issue, broken tests, and workflow tampering. `docket` turns GitHub Issues into an atomic lock manager and enforces [`.specify/gates.yml`](./docs/configuration.md) in [zero-trust CI](./docs/architecture.md) before a PR ever hits your review queue.
-- **For Contributors:** Stop wasting tokens on already-claimed issues or getting PRs closed over hidden repo rules. `docket` locks the issue for you, isolates work in a clean `git worktree`, auto-retries failed checks, and requires your `[y/N]` sign-off with transparent `Assisted-by` disclosure.
+Each repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Docket needs no central service, database or separate account.
 
-Zero servers. Zero databases. Powered by GitHub Issues, GitHub Actions, and Node.js `>= 24`.
+## Start with one issue
+
+Choose a fix you’re ready to review. Check for an existing PR, then leave a short brief.
+
+> **Goal** — Count new and modified files in local verification.
+>
+> **Preserve** — Leave the Git index unchanged.
+>
+> **Evidence** — Show the count before and after, then compare the index.
+
+Assign one contributor in GitHub. Ask them to put the observation in your usual PR template. Review the diff and current CI together. A passing check cannot tell you whether the test catches the bug.
+
+See the [maintainer guide](./docs/maintainers.md) for a first review and [invitation policy](./docs/invitations.md) for the command format under development.
+
+## Contributing a fix
+
+Confirm the assignment before editing or starting an agent. If a PR already exists, continue there. Follow the [contributor guide](./docs/contributors.md) to report what changed and what you could not verify.
 
 ## Local development
 
-The unscoped npm package belongs to another project. Build this checkout with Node.js 24 and run the local executable.
+The unscoped npm package belongs to another project. Build this checkout with Node.js 24 and Git.
 
-```bash
+```sh
 npm ci --ignore-scripts
 npm run build
 node dist/cli.js --version
 ```
 
-Use `node dist/cli.js` in place of `docket` in the examples below.
-
-**Maintainers** ([full guide](./docs/maintainers.md)) — add `.specify/gates.yml` and the split-plane workflows:
-
-```bash
-docket init --workflows
-```
-
-**Contributors** ([full guide](./docs/contributors.md)) — check your setup and claim an `agent-ready` issue:
-
-```bash
-docket doctor
-docket grab owner/repo#42 --agent claude
-```
-
-> Inside a cloned repo? `docket grab #42` auto-expands `owner/repo` from your git remote. Full GitHub issue URLs work too.
-
-## Commands
-
-- [`docket doctor`](./docs/commands.md#docket-doctor) — Verify `git`, `gh auth status`, and `claude`/`codex` availability
-- [`docket init`](./docs/commands.md#docket-init) — Interactive setup (or `-y`) for gates, constitution, and `.github/workflows/`
-- [`docket verify`](./docs/commands.md#docket-verify) — Run deterministic diff, byte, mode, and test gates
-- [`docket grab`](./docs/commands.md#docket-grab) — Lease issue, isolate worktree, run agent (up to 3 attempts), review diff (`[y/N]`), open PR
-- [`docket release`](./docs/commands.md#docket-release) — Release an active lease and keep the local worktree
-- [`docket clean`](./docs/commands.md#docket-clean) — Preview and confirm safe removals under `~/.docket/workspaces`
-- [`docket completion`](./docs/commands.md#docket-completion) — Generate `bash`, `zsh`, or `fish` autocomplete scripts
-
-## Documentation & License
-
-- [Maintainer Guide](./docs/maintainers.md) · [Contributor Guide](./docs/contributors.md) · [CLI Reference](./docs/commands.md)
-- [Configuration (`.specify/gates.yml`)](./docs/configuration.md) · [Architecture & Security](./docs/architecture.md) · [Contributing](./CONTRIBUTING.md) · [MIT License](./LICENSE)
+[CLI reference](./docs/commands.md) · [Local checks](./docs/configuration.md) · [Trust boundaries](./docs/architecture.md) · [Develop Docket](./CONTRIBUTING.md) · [MIT license](./LICENSE)

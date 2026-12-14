@@ -26,6 +26,10 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Typecheck
         run: npm run typecheck
+      - name: Verify the distributed Action
+        run: |
+          npm run build:action
+          git diff --exit-code -- action
       - name: Build CLI bundle
         run: npm run build
       - name: Run unit, integration, and E2E tests (95%+ coverage gate)

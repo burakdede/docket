@@ -118,11 +118,11 @@ describe("CLI core commands", () => {
       execFileSync("git", ["commit", "-m", "change"], { cwd: repoDir, stdio: "pipe" });
 
       const cliPath = join(process.cwd(), "dist/cli.js");
-      const out = execFileSync("node", [cliPath, "verify", "--base", baseSha], {
+      const out = execFileSync("node", [cliPath, "verify", "--trust-project", "--base", baseSha], {
         cwd: repoDir,
         encoding: "utf8",
       });
-      assert.match(out, /docket gate verification PASSED/);
+      assert.match(out, /Inspected 2 files/);
 
       // Test clean
       mkdirSync(join(docketHome, "workspaces/demo-issue-1"), { recursive: true });
@@ -190,14 +190,14 @@ describe("CLI core commands", () => {
         cwd: repoDir,
         encoding: "utf8",
       });
-      assert.equal(failVerify.status, 1);
+      assert.equal(failVerify.status, 4);
       assert.match(failVerify.stderr, /empty_diff/);
 
       const failVerifyJson = spawnSync("node", [cliPath, "verify", "--base", "HEAD", "--json"], {
         cwd: repoDir,
         encoding: "utf8",
       });
-      assert.equal(failVerifyJson.status, 1);
+      assert.equal(failVerifyJson.status, 4);
       assert.equal(JSON.parse(failVerifyJson.stdout).passed, false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -245,8 +245,8 @@ describe("CLI core commands", () => {
       execFileSync("git", ["add", "."], { cwd: dir, stdio: "pipe" });
       execFileSync("git", ["commit", "-m", "feat"], { cwd: dir, stdio: "pipe" });
 
-      await createProgram().parseAsync(["node", "docket", "verify", "--base", baseSha, "--json"]);
-      await createProgram().parseAsync(["node", "docket", "verify", "--base", baseSha]);
+      await createProgram().parseAsync(["node", "docket", "verify", "--trust-project", "--base", baseSha, "--json"]);
+      await createProgram().parseAsync(["node", "docket", "verify", "--trust-project", "--base", baseSha]);
       await createProgram().parseAsync(["node", "docket", "clean"]);
       await createProgram().parseAsync(["node", "docket", "doctor"]);
       await createProgram().parseAsync(["node", "docket", "completion", "bash"]);

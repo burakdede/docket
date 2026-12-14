@@ -37,10 +37,10 @@ _docket_completions() {
       COMPREPLY=( $(compgen -W "--workflows --yes -y --help" -- "\${cur}") )
       ;;
     verify)
-      COMPREPLY=( $(compgen -W "--base --trust-base-config --output --json --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--base --trust-project --evidence --trust-base-config --output --json --help" -- "\${cur}") )
       ;;
     grab)
-      COMPREPLY=( $(compgen -W "--agent --max-turns --yes -y --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--trust-project --agent --max-turns --yes -y --help" -- "\${cur}") )
       ;;
     *)
       COMPREPLY=( $(compgen -W "--help" -- "\${cur}") )
@@ -80,10 +80,10 @@ _docket() {
           _arguments '--workflows[Copy GitHub Actions workflow templates into .github/workflows]' '(-y --yes)'{-y,--yes}'[Accept detected defaults without prompts]'
           ;;
         verify)
-          _arguments '--base[Base git ref]:ref:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
+          _arguments '--base[Base git ref]:ref:' '--trust-project[Allow project commands]' '--evidence[Observation]:text:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
           ;;
         grab)
-          _arguments '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '(-y --yes)'{-y,--yes}'[Skip interactive diff confirmation]'
+          _arguments '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '(-y --yes)'{-y,--yes}'[Skip interactive diff confirmation]'
           ;;
         completion)
           _arguments '1:shell:(bash zsh fish)'
@@ -110,6 +110,8 @@ complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell co
 
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
 complete -c docket -n '__fish_seen_subcommand_from init' -s y -l yes -d 'Accept detected defaults without prompts'
+complete -c docket -n '__fish_seen_subcommand_from verify grab' -l trust-project -d 'Allow project commands'
+complete -c docket -n '__fish_seen_subcommand_from verify' -l evidence -r -d 'Observation'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l base -d 'Base git ref' -r
 complete -c docket -n '__fish_seen_subcommand_from verify' -l trust-base-config -d 'Load gates.yml from base ref'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l output -d 'Write JSON report to path' -r

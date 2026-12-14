@@ -1,36 +1,20 @@
-# Contributing to docket
+# Develop Docket
 
-Thank you for contributing to `docket`. This project is licensed under the [MIT License](./LICENSE).
+Use Node.js 24 and Git. From the repository root, run the same checks as CI.
 
-## Prerequisites
-
-- **Node.js `>= 24.0.0`**
-- **Git**
-
-## Local Development
-
-```bash
-npm install
+```sh
+npm ci --ignore-scripts
 npm run typecheck
-npm run build
 npm run test:coverage
+npm pack --dry-run
 ```
 
-Pull requests are gated in CI by `typecheck`, `build`, `npm run test:coverage` (**>= 95% line and function coverage**), and `npm pack --dry-run`.
+The coverage command builds the CLI and runs unit, integration and end-to-end tests. CI requires at least 95% line and function coverage on Linux and macOS.
 
-## Project Architecture
+Reproduce a bug with a failing test. Use a disposable repository for Git behavior and a fixture for GitHub responses. Verify the installed executable when changing packaging.
 
-- [`src/gate/`](./src/gate/) — Zod schema, hardened git diff inspector, and sequential verification runner
-- [`src/github/`](./src/github/) — Bot-verified GitHub issue lease client (`user.id === 41898282`)
-- [`src/git/`](./src/git/) — Bare mirror cache (`~/.docket/mirrors`), isolated worktrees, and PR submission
-- [`src/agent/`](./src/agent/) — Prompt compiler (`<untrusted_issue_spec>`) and `claude`/`codex` adapters
-- [`src/ui/`](./src/ui/) — TTY-aware terminal styling, spinner, and shell completion generators
-- [`templates/`](./templates/) — Canonical `gates.yml`, `constitution.md`, and GitHub Actions workflows
-- [`tests/`](./tests/) — Unit, integration, workflow, CLI, and E2E tests (`node:test`)
+Keep policy decisions in [core](./src/core/), Git operations in [git](./src/git/) and GitHub calls in [github](./src/github/). Pass arguments as arrays. Review the [trust boundaries](./docs/architecture.md) before changing command execution.
 
-## Engineering Standards
+Explain the problem and how you verified the change in your PR. Update the [user guide](./README.md) or relevant reference when behavior changes.
 
-1. **Zero extra runtime dependencies:** Only `commander`, `picomatch`, `yaml`, and `zod` are permitted in `dependencies`.
-2. **Command-injection safety:** Shell out to `git` and `gh` using argument arrays (`execFileSync` / `spawnSync`), never string interpolation.
-3. **Test & coverage discipline:** Cover both happy paths and security/edge cases; keep line and function coverage above 95%.
-4. **Documentation:** Update [`docs/`](./docs/) and [`README.md`](./README.md) when adding flags, commands, or config options.
+The [Action entry point](./src/action/index.ts) runs without checking out a pull request. After editing it or its dependencies, run `npm run build:action` and commit the regenerated bundle. CI checks the bundle against its source.
