@@ -82,7 +82,7 @@ export function projectIssue(snapshot: Snapshot, publish: ReturnType<typeof publ
   const render = (time: string) => [
     prefix, markdownBrief({ ...facts, observed_at: time }), action,
     "Stop if the brief changes. Report checks, observations and remaining uncertainty.",
-  ].filter(Boolean).join("\n\n");
+  ].filter(Boolean).join("\n\n").replaceAll("@", "@\u200b");
   const oldTime = previous?.comment.body.match(/Checked ([\dT:.Z-]+)/)?.[1];
   const body = oldTime && render(oldTime) === previous?.comment.body ? previous.comment.body : render(facts.observed_at);
   publish(facts.issue, status, body, comments, facts.issue);

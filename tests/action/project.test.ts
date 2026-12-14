@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { projectIssue, publisher, type Snapshot, type Write } from "../../src/action/project.js";
+import { projectReview, latestChecks } from "../../src/action/review.js";
+import { parsePolicy } from "../../src/core/policy.js";
 import { findCard } from "../../src/core/card.js";
 import type { Comment } from "../../src/core/history.js";
 import { githubReader } from "../../src/github/read.js";
@@ -78,4 +80,60 @@ it("stops on label collisions and unconfirmed writes", () => {
   assert.throws(() => publisher("acme/project", () => [{ name: "docket:ask", description: null }]), /Reserved/);
   const publish = publisher("acme/project", () => [], () => {});
   assert.throws(() => projectIssue(inspect([open]), publish), /not confirmed/);
+});
+
+it("reuses the review thread and separates reports, provider checks and human decisions", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: true, hosted: false };
+  const sha = "a".repeat(40);
+  const data = { id: 8, body: "", changed_files: 1, head: { sha }, created_at: at, draft: true, state: "open" };
+  const check = { id: 1, app: { id: 2 }, name: "test", head_sha: sha, status: "completed",
+    conclusion: "success", html_url: "https://github.com/acme/project/actions/runs/1" };
+  const comments: Comment[] = [];
+  const reviews: object[] = [];
+  const read = (path: string) => {
+    if (path.includes("comments?")) return comments;
+    if (path.includes("files?")) return [{ filename: "src/a", status: "added" }];
+    if (path.includes("reviews?")) return reviews;
+    if (path.includes("compare/")) throw new Error("Old head unavailable");
+    if (path.includes("check-runs?")) return { total_count: 1, check_runs: [check] };
+    return data;
+  };
+  const updates: Array<{ status: string | null; body: string }> = [];
+  const project = (policy = parsePolicy()) => projectReview("acme/project", snapshot, pr, policy,
+    (number, status, body) => {
+      assert.equal(number, 87);
+      updates.push({ status, body });
+    }, read);
+  project();
+  assert.equal(updates[0]?.status, "author");
+  assert.match(updates[0]!.body, /1 file at/);
+  assert.match(updates[0]!.body, /CI not evaluated/);
+  data.draft = false;
+  data.body = "## Evidence\nCount 0 to 2 @team";
+  const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  project(policy);
+  assert.equal(updates[1]?.status, "review");
+  assert.match(updates[1]!.body, /Count 0 to 2/);
+  assert.doesNotMatch(updates[1]!.body, /@team/);
+  assert.match(updates[1]!.body, /actions\/runs\/1/);
+  reviews.push({ user: { id: 3 }, state: "CHANGES_REQUESTED", submitted_at: new Date().toISOString(),
+    commit_id: "b".repeat(40) });
+  project(policy);
+  assert.equal(updates[2]?.status, "author");
+  assert.match(updates[2]!.body, /comparison unavailable/);
+  comments.push({ ...open, body: "/docket ready", created_at: "2030-01-01T00:00:00Z", updated_at: "2030-01-01T00:00:00Z" });
+  project(policy);
+  assert.equal(updates[3]?.status, "review");
+  data.body += "\n## Evidence\nconflict";
+  project();
+  assert.equal(updates[4]?.status, "attention");
+  comments.push({ ...open, user: bot, id: 5, body: updates[4]!.body });
+  snapshot.facts.state = "retired";
+  project();
+  assert.equal(updates[5]?.status, null);
+  assert.throws(() => latestChecks("root", sha, () => ({ total_count: 1, check_runs: [] })), /Incomplete/);
 });

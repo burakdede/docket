@@ -23,7 +23,7 @@ export function api(path: string, paginate = false): unknown {
 const id = z.int().positive();
 const person = z.object({ id, login: z.string().regex(/^[\w.\[\]-]+$/), type: z.string() });
 const timestamp = z.iso.datetime();
-const comment = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
+export const commentSchema = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
 const issue = z.object({
   title: z.string(), body: z.string().nullable(), state: z.enum(["open", "closed"]),
   assignees: z.array(person), pull_request: z.never().optional(),
@@ -62,7 +62,7 @@ export function githubReader(repository: string, request = api, links = relation
     const observedAt = Date.now();
     const path = `${root}/issues/${id.parse(number)}`;
     const current = issue.parse(request(path));
-    const comments: Comment[] = z.array(comment).parse(request(`${path}/comments?per_page=100`, true));
+    const comments: Comment[] = z.array(commentSchema).parse(request(`${path}/comments?per_page=100`, true));
     const events = z.array(event).parse(request(`${path}/events?per_page=100`, true));
     const closed = events.filter((entry) => entry.event === "closed").at(-1);
     const humans = current.assignees.filter((user) => user.type === "User");

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { githubReader } from "../github/read.js";
 import { relationships } from "../github/relationships.js";
 import { projectIssue, publisher } from "./project.js";
+import { projectReview } from "./review.js";
 import { route } from "./route.js";
 
 try {
@@ -13,8 +14,13 @@ try {
   if (process.env.INPUT_ISSUE) {
     const number = z.coerce.number().int().positive().parse(process.env.INPUT_ISSUE);
     if (!issues.includes(number)) throw new Error("Unrelated issue");
-    const snapshot = githubReader(repository).inspect(number);
-    if (snapshot) projectIssue(snapshot, publisher(repository));
+    const source = githubReader(repository);
+    const snapshot = source.inspect(number);
+    if (snapshot) {
+      const publish = publisher(repository);
+      projectIssue(snapshot, publish);
+      for (const pr of snapshot.pulls) projectReview(repository, snapshot, pr, source.policy, publish);
+    }
   } else {
     appendFileSync(process.env.GITHUB_OUTPUT!, `issues=${JSON.stringify(issues)}\n`);
   }
