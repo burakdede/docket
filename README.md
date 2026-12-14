@@ -19,7 +19,7 @@ Evidence: Show the count before and after, then compare the index.
 
 Assign one contributor in GitHub. Ask them to put the observation in your usual PR template. Review the diff and current CI together. A passing check cannot tell you whether the test catches the bug.
 
-See the [maintainer guide](./docs/maintainers.md) for a first review and [invitation policy](./docs/invitations.md) for the command format under development.
+See the [maintainer guide](./docs/maintainers.md) for a first review and [invitation policy](./docs/invitations.md) for commands. [Remove Docket safely](./docs/rollback.md) if you decide to stop.
 
 ## Contributing a fix
 

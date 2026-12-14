@@ -14,7 +14,7 @@ _docket_completions() {
   COMPREPLY=()
   cur="\${COMP_WORDS[COMP_CWORD]}"
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
-  commands="preview list inspect doctor init verify grab release clean completion"
+  commands="preview list inspect doctor init verify grab submit release clean completion"
 
   if [[ \${COMP_CWORD} -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "\${commands} --help --version" -- "\${cur}") )
@@ -63,6 +63,7 @@ _docket() {
     'init:Prepare GitHub workflows'
     'verify:Run deterministic diff and test gates against a base git ref'
     'grab:Check ownership and prepare local work'
+    'submit:Review and publish a draft'
     'release:Release a grant and keep files'
     'clean:Remove all local cached worktrees in ~/.docket/workspaces'
     'completion:Print shell completion script (bash, zsh, fish)'
@@ -102,7 +103,7 @@ _docket "$@"
       return `# fish completion for docket
 complete -c docket -f
 complete -c docket -n '__fish_use_subcommand' -a 'preview' -d 'Inspect recent PRs without installation'
-complete -c docket -n '__fish_use_subcommand' -a 'inspect list'
+complete -c docket -n '__fish_use_subcommand' -a 'inspect list submit'
 complete -c docket -n '__fish_use_subcommand' -a 'doctor' -d 'Verify git, gh CLI auth, and local coding agents'
 complete -c docket -n '__fish_use_subcommand' -a 'init' -d 'Prepare GitHub workflows'
 complete -c docket -n '__fish_use_subcommand' -a 'verify' -d 'Run deterministic diff and test gates'

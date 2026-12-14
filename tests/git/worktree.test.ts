@@ -5,11 +5,13 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  cleanAllWorktrees,
   commitPushAndCreatePr,
   formatCommitMessage,
   formatPrBody,
   getDiffSummaryForReview,
+} from "../fixtures/legacy/publish.js";
+import {
+  cleanAllWorktrees,
   getWorktreePath,
   prepareIssueWorktree,
 } from "../../src/git/worktree.js";

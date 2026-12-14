@@ -64,6 +64,9 @@ export function cardMetadata(snapshot: Snapshot): Metadata {
   const { facts, invitation, ownership } = snapshot;
   return {
     version: 1, issue: facts.issue, source_id: invitation.sourceId, revision: facts.revision,
+    linked_prs: snapshot.pulls.filter((pr) => pr.state === "open").map((pr) => pr.number),
+    claim_id: ownership.grant?.claimId,
+    through_claim: snapshot.throughClaim,
     pending_acceptance: invitation.changed,
     contract_hash: invitation.brief.digest, mode: facts.mode, holder_id: facts.holder_id,
     expires_at: facts.expires_at, primary_pr: facts.primary_pr, primary_id: ownership.binding?.id ?? null,

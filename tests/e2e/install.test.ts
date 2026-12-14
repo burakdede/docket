@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse } from "yaml";
 import { it } from "node:test";
 import assert from "node:assert/strict";
 
@@ -32,6 +33,29 @@ it("previews only two workflows and preserves existing conventions on repeat", (
     rmSync(folder, { recursive: true });
     symlinkSync(tmpdir(), folder);
     assert.throws(() => run(), { status: 2 });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+it("previews only compatible paths without importing local commands or lease settings", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "docket-import-"));
+  try {
+    mkdirSync(join(cwd, ".specify"));
+    const path = join(cwd, ".specify/gates.yml");
+    const config = readFileSync("templates/gates.yml", "utf8");
+    writeFileSync(path, config);
+    const out = execFileSync("node", [join(process.cwd(), "dist/cli.js"), "init", "--dry-run"], { cwd, encoding: "utf8" });
+    assert.match(out, /imported:/);
+    assert.match(out, /allow:/);
+    assert.match(out, /deny:/);
+    const additions = out.split("\n").filter((line) => line.startsWith("+ ")).map((line) => line.slice(2));
+    const { allowed_paths, forbidden_paths } = parse(config).constraints;
+    assert.deepEqual(parse(additions.join("\n")), {
+      version: 1, scopes: { imported: { allow: allowed_paths, deny: forbidden_paths } },
+    });
+    assert.equal(readFileSync(path, "utf8"), config);
+    assert.ok(!existsSync(join(cwd, ".github")));
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
