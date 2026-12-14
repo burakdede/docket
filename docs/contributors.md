@@ -7,7 +7,7 @@
 Run `docket doctor` to verify your local environment:
 
 ```bash
-npx docket doctor
+docket doctor
 ```
 
 You need:
@@ -18,9 +18,9 @@ You need:
 ## 2. Claim & Implement an `agent-ready` Issue
 
 ```bash
-npx docket grab owner/repo#42 --agent claude
+docket grab owner/repo#42 --agent claude
 # Or inside a cloned repo:
-npx docket grab #42 --agent claude
+docket grab #42 --agent claude
 ```
 
 Full GitHub issue URLs (`https://github.com/owner/repo/issues/42`) are also supported.
@@ -38,11 +38,11 @@ What happens locally:
 If you decide not to submit a PR (or decline the `[y/N]` prompt), release the lease so others can claim the issue:
 
 ```bash
-npx docket release owner/repo#42
+docket release owner/repo#42
 ```
 
 To clear all cached local worktrees:
 
 ```bash
-npx docket clean
+docket clean
 ```

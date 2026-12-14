@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
@@ -226,7 +226,7 @@ export function createProgram(): Command {
   program
     .name("docket")
     .description("Spec-first, lease-protected open-source contributions for AI coding agents")
-    .version("1.0.0")
+    .version("0.0.1")
     .addHelpText(
       "after",
       `
@@ -617,7 +617,7 @@ export function executeRelease(
   );
 }
 
-const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   createProgram()
     .parseAsync()
