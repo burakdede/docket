@@ -1,0 +1,23 @@
+# Release checks
+
+Build from a clean checkout with Node.js 24. Follow the [development checks](../CONTRIBUTING.md) and rebuild the Action. Fail the release if the bundle differs from the committed files.
+
+1. Inspect the tarball manifest. Install the tarball in a fresh directory. Confirm the package name, repository URL, executable and version before using registry instructions.
+2. Run `docket init` in a public sandbox. Check that both Action references resolve to the same reviewed commit. Keep the signal unprivileged and review every permission change.
+3. Exercise the [two-account drill](#two-account-drill). Verify [rollback](./rollback.md) before tagging.
+4. Confirm scope ownership, registry availability and a matching version tag. Release CI verifies the package without publishing it.
+
+## Two-account drill
+
+A maintainer opens one invitation. A different account forks the repository, requests ownership and opens a draft with a closing link. Check that the CLI and issue agree before editing.
+
+Request changes and push a revision. Verify the same review card follows the head, ignores a late check on the old commit and keeps contributor observations separate from CI. Test manual linking, reassignment, a missed update, withdrawal and removal. Retain sanitized event examples and run links. Keep tokens and private payloads out of fixtures.
+
+## Client compatibility
+
+| Client | Evidence for 0.0.1 |
+| --- | --- |
+| Codex CLI 0.177.4 | One isolated edit returned a valid structured answer. The independent regression failed before the edit and passed afterward. |
+| Claude Code 2.1.347 | Argument checks and simulated reports passed. The live client exited before editing. Live compatibility remains unverified. |
+
+Use the [manual path](./contributors.md) when a client cannot finish. A successful process or a model report alone cannot verify a patch.

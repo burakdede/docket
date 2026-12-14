@@ -35,7 +35,6 @@ export interface InitOptions {
   local?: boolean;
   installCmd?: string;
   verifyCmds?: string[];
-  durationMinutes?: number;
 }
 
 /**
@@ -88,21 +87,9 @@ export function initRepository(options: InitOptions = {}) {
   const installCmd = options.installCmd ?? detected.installCmd;
   const verifyCmds = options.verifyCmds?.length ? options.verifyCmds : detected.verifyCmds;
   const allowedPaths = detected.allowedPaths;
-  const durationMinutes = options.durationMinutes ?? 120;
 
   mkdirSync(local, { recursive: true });
   const gatesYaml = `version: 1
-
-lease:
-  duration_minutes: ${durationMinutes}
-  enforce_on_labeled_issues: true
-  auto_close_unleased_prs: false
-
-disclosure:
-  append_trailer: true
-
-setup:
-  install_command: "${installCmd}"
 
 verification:
   commands:

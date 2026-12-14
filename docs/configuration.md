@@ -1,55 +1,21 @@
-# Configuration Reference (`.specify/gates.yml`)
+# Optional local checks
 
-`docket` reads its policy contract from `.specify/gates.yml` (validated by [`GateConfigSchema`](../src/gate/schema.ts)).
+Use `docket init --local` to add `.specify/gates.yml` alongside the workflows. Review the [example](../templates/gates.yml) and keep only commands the project needs. A repository can use Docket without this file.
 
 ```yaml
 version: 1
-
-lease:
-  duration_minutes: 120              # 15..480 minutes
-  enforce_on_labeled_issues: true    # Require active lease for PRs closing agent-ready issues
-  auto_close_unleased_prs: false     # Auto-close unleased drive-by PRs in CI
-
-disclosure:
-  append_trailer: true               # Appends `Assisted-by: <agent> via docket`
-
-setup:
-  install_command: "npm ci --ignore-scripts"
-
 verification:
   commands:
-    - "npm run typecheck"
-    - "npm test"
+    - npm ci --ignore-scripts
+    - npm test
   require_tests_modified: false
-  test_patterns:
-    - "**/*.test.*"
-    - "**/*.spec.*"
-    - "tests/**"
-    - "__tests__/**"
-
 constraints:
-  max_files_changed: 8               # 1..100
-  max_lines_added: 300               # 1..5000
-  max_bytes_added: 32768             # 256..1048576
-  allow_binary_files: false
-  allow_symlinks: false
-  allow_submodules: false
-  allowed_paths:
-    - "src/**"
-    - "tests/**"
-  forbidden_paths:                   # Evaluated before allowed_paths
-    - ".github/**"
-    - ".specify/**"
-    - "package.json"
-    - "package-lock.json"
-    - "pnpm-lock.yaml"
-    - "yarn.lock"
+  allowed_paths: ["src/**", "tests/**"]
+  forbidden_paths: ["src/generated/**"]
 ```
 
-## Policy Precedence
+Commands run in order in a clean checkout. Include any required setup. Each execution requires [explicit project trust](./architecture.md#project-commands). A zero exit code says nothing about assertion quality.
 
-- `forbidden_paths` is always evaluated **before** `allowed_paths`.
-- Glob matching uses `picomatch` with `{ dot: true }` so `.github/**` and `.specify/**` are matched consistently across macOS, Linux, and Windows.
-- When `require_tests_modified` is `true`, at least one changed file must match `test_patterns`.
+Forbidden paths take precedence. Docket inspects both names of a move, including hidden files. Review [limits and file types](../src/gate/schema.ts) before enabling local checks. Existing lease, setup and disclosure keys are accepted for older configurations and have no effect on GitHub ownership or publication.
 
-See [trust boundaries](./architecture.md) before enabling project commands.
+Configure shared scopes and existing CI in [repository settings](./invitations.md#optional-repository-settings).

@@ -57,7 +57,10 @@ describe("CLI core commands", () => {
       assert.ok("installCmd" in pyRes);
       assert.equal(pyRes.installCmd, "pip install -e .[dev]");
       assert.deepEqual(pyRes.verifyCmds, ["pytest"]);
-      GateConfigSchema.parse(parseYaml(readFileSync(join(pyDir, ".specify/gates.yml"), "utf8")));
+      const generated = parseYaml(readFileSync(join(pyDir, ".specify/gates.yml"), "utf8"));
+      GateConfigSchema.parse(generated);
+      assert.deepEqual(Object.keys(generated), ["version", "verification", "constraints"]);
+      assert.equal(generated.verification.require_tests_modified, false);
 
       // Go repo fixture with existing constitution & --workflows
       const goDir = join(dir, "go");
