@@ -9,19 +9,29 @@ AI coding agents made opening pull requests free — and reviewing them expensiv
 
 Zero servers. Zero databases. Powered by GitHub Issues, GitHub Actions, and Node.js `>= 24`.
 
-## Quick Start
+## Local development
+
+The unscoped npm package belongs to another project. Build this checkout with Node.js 24 and run the local executable.
+
+```bash
+npm ci --ignore-scripts
+npm run build
+node dist/cli.js --version
+```
+
+Use `node dist/cli.js` in place of `docket` in the examples below.
 
 **Maintainers** ([full guide](./docs/maintainers.md)) — add `.specify/gates.yml` and the split-plane workflows:
 
 ```bash
-npx docket init --workflows
+docket init --workflows
 ```
 
 **Contributors** ([full guide](./docs/contributors.md)) — check your setup and claim an `agent-ready` issue:
 
 ```bash
-npx docket doctor
-npx docket grab owner/repo#42 --agent claude
+docket doctor
+docket grab owner/repo#42 --agent claude
 ```
 
 > Inside a cloned repo? `docket grab #42` auto-expands `owner/repo` from your git remote. Full GitHub issue URLs work too.

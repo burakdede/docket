@@ -7,7 +7,7 @@
 Run the interactive setup in your repository root:
 
 ```bash
-npx docket init --workflows
+docket init --workflows
 ```
 
 This creates:
@@ -38,9 +38,6 @@ When `docket-label.yml` applies `ready-to-merge`, the PR is guaranteed to have:
 3. Stayed within `max_files_changed`, `max_lines_added`, `max_bytes_added`, and `allowed_paths`.
 4. Referenced exactly one issue via `Closes #<num>` held by the PR author.
 
-## 5. Releasing New Versions of `docket`
+## Distribution
 
-`docket` uses [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every push/PR and [`.github/workflows/release.yml`](../.github/workflows/release.yml) on `v*` tags:
-1. Bump `version` in `package.json` and commit.
-2. Tag and push `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. GitHub Actions runs `typecheck`, `build`, `test`, `npm pack --dry-run`, publishes to npm, and creates the GitHub Release.
+Use the [local build](../README.md#local-development). Release CI checks the tag and package without publishing. Registry installation is pending verification of the npm scope.

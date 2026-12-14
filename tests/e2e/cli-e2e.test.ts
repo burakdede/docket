@@ -28,8 +28,8 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
     });
     const parsed = JSON.parse(packJson) as
       | Array<{ files: Array<{ path: string }> }>
-      | { docket?: { files: Array<{ path: string }> } };
-    const packEntry = Array.isArray(parsed) ? parsed[0] : parsed.docket;
+      | { "@burakdede/docket"?: { files: Array<{ path: string }> } };
+    const packEntry = Array.isArray(parsed) ? parsed[0] : parsed["@burakdede/docket"];
     const paths = (packEntry?.files ?? []).map((f) => f.path);
 
     assert.ok(paths.includes("dist/cli.js"));

@@ -1,7 +1,7 @@
 {
-  "name": "docket",
-  "version": "1.0.0",
-  "description": "Spec-first, lease-protected open-source contributions for AI coding agents",
+  "name": "@burakdede/docket",
+  "version": "0.0.1",
+  "description": "Coordinate GitHub issue ownership and bring requested evidence to review",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -36,5 +36,10 @@
   },
   "tsdown": {
     "fixedExtension": false
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/burakdede/docket.git"
   }
 }

@@ -112,6 +112,7 @@ describe("GitHub Actions workflow & config templates", () => {
     const release = parseYaml(readFileSync(".github/workflows/release.yml", "utf8")) as WorkflowDoc;
     assert.equal(release.name, "release");
     assert.ok(release.jobs.release);
-    assert.equal(release.jobs.release.permissions?.contents, "write");
+    assert.deepEqual(release.jobs.release.permissions, { contents: "read" });
+    assert.ok(release.jobs.release.steps.every((step) => !step.run?.includes("npm publish")));
   });
 });
