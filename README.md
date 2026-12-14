@@ -2,7 +2,7 @@
 
 **Help contributors start the right fix and bring the evidence you need to review it.**
 
-If you often redirect duplicate PRs or ask authors how they tested a fix, start with one GitHub issue. Docket shows who owns the work, what to leave alone, and who should act next. Contributors and coding agents can follow the same instructions.
+Avoid duplicate PRs by making ownership visible before anyone starts. One GitHub issue tells contributors and coding agents who’s working on the fix, what to leave alone, and what to show in the PR.
 
 [Live issue](https://github.com/burakdede/docket-demo/issues/1) · [Review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Install the preview](./docs/maintainers.md#install) · [CLI reference](./docs/commands.md)
 
@@ -10,13 +10,13 @@ Each public repository runs its own [GitHub Action](./docs/adr/0002-github-nativ
 
 ## Start with one issue
 
-**1. Invite a fix.** After [installing the workflows](./docs/maintainers.md#install), post a new comment on an issue you’re ready to review.
+**1. Invite a fix.** After [installing the workflows](./docs/maintainers.md#install), post a new comment. In this example, verification misses local files. Ask for a count before and after the fix.
 
 ```text
 /docket open
-Goal: Count edited, partially staged, and new files.
-Exclude: Changing the Git index.
-Evidence: Show the count before and after. Compare the index.
+Goal: Count new and edited files
+Exclude: Changing the index
+Evidence: Compare both counts
 ```
 
 **2. Choose one contributor.** Assign them in GitHub. The issue card shows the owner and the agreed scope. Contributors can work entirely in GitHub or [use an agent](./skills/docket/SKILL.md).
@@ -32,11 +32,12 @@ The [review card](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7
 [Install the CLI](./docs/maintainers.md#install), then run these read-only commands. They leave the demo untouched.
 
 ```sh
-docket list burakdede/docket-demo
-docket inspect burakdede/docket-demo#1 --json
+repo=burakdede/docket-demo
+docket list "$repo"
+docket inspect "$repo#1" --json
 ```
 
-The first command lists invited work. The second tells the signed-in user what to do. Here’s the relevant part of the owner’s response for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
+`list` shows invited work. `inspect` tells the signed-in user what to do. Here’s the relevant part of the owner’s response for [issue #1](https://github.com/burakdede/docket-demo/issues/1).
 
 ```json
 {
