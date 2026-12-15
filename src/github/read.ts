@@ -35,7 +35,7 @@ const pull = z.object({
   draft: z.boolean(), merged: z.boolean(), base: z.object({ ref: z.string() }),
 });
 
-export function githubReader(repository: string, request = api, links = relationships(repository)) {
+export function githubReader(repository: string, request = api, links: Omit<ReturnType<typeof relationships>, "openThreads"> = relationships(repository)) {
   const root = `repos/${repository}`;
   const meta = z.object({ id, private: z.literal(false), default_branch: z.string() }).parse(request(root));
   const directory = z.object({

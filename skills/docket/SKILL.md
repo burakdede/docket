@@ -21,12 +21,12 @@ Use `docket inspect owner/repo#42 --json`. Compare the signed-in identity from `
 - **OTHER** — Point to existing work or choose another invitation.
 - **STOP** — Explain what needs resolution before editing.
 - **START** — Confirm the current base and use the prepared workspace or the project’s ordinary fork workflow.
-- **RESUME** — Read current reviews and commits on the primary PR. Continue its branch and report changed evidence only. Keep hosted work on its existing PR.
+- **RESUME** — Use `docket resume owner/repo#42 --json` or read the primary PR on GitHub. Inspect open threads and changes since review. Stop on divergence. Continue its branch and report changed evidence only. Keep hosted work on its existing PR.
 
 ## Return a reviewable patch
 
 Reproduce the problem first. Make the smallest in-scope change. Run project commands only with approval for this run. Compare before and after. Stop on changed scope or ownership.
 
-In a Docket workspace use `docket verify --evidence "observed result" --json` with the actual observation. Add `--trust-project` only with approval. Preview with `docket submit --json`. Without the CLI, prepare the normal PR template with one closing link and the requested observation.
+In a Docket workspace use `docket verify --evidence "observed result" --json` with the actual observation. Add `--trust-project` only with approval. For a new PR, preview with `docket submit --json`. For an existing PR, show the incremental diff and updated evidence. Never submit a second PR. Without the CLI, prepare the normal PR template with one closing link and the requested observation.
 
 Show the diff, checks actually run, limitations and proposed PR. Leave sign-off and interactive publication to the contributor.

@@ -139,8 +139,8 @@ Examples:
   $ docket doctor
   $ docket init --dry-run
   $ docket verify --base origin/main
-  $ docket grab owner/repo#42 --agent claude
-  $ docket grab #42                          # auto-resolves repo from git remote
+  $ docket grab owner/repo#42 --agent claude --trust-project
+  $ docket resume owner/repo#42
   $ docket release owner/repo#42
   $ docket completion zsh >> ~/.zshrc
 `
@@ -295,18 +295,18 @@ Examples:
       process.stdout.write(generateCompletionScript(shell as SupportedShell));
     });
 
-  for (const name of ["grab", "release"]) {
+  for (const name of ["grab", "resume", "release"]) {
     const command = program.command(name + " <issue>").option("--json", "Write one result");
-    if (name === "grab") {
-      command.description("Check ownership and prepare a local workspace")
-        .option("--no-wait", "Return after requesting a claim")
+    if (name !== "release") {
+      if (name === "grab") command.option("--no-wait", "Return after requesting a claim");
+      command.description(name === "grab" ? "Check ownership and prepare a local workspace" : "Continue the primary PR with review feedback")
         .option("--agent <name>", "Run codex or claude locally")
         .option("--max-turns <n>", "Claude turn limit", "25")
         .option("--trust-project", "Allow local execution for this run");
     } else command.description("Release a Docket grant and retain all local files");
     command.action(async (issue, opts) => {
       const result = await executeWork(issue, name === "release", {
-        ...opts, progress: opts.json ? undefined : (text: string) => console.error(text),
+        ...opts, resume: name === "resume", progress: opts.json ? undefined : (text: string) => console.error(text),
       });
       process.exitCode = result.code;
       if (opts.json) console.log(JSON.stringify(result));

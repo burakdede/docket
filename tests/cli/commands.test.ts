@@ -216,7 +216,7 @@ describe("CLI core commands", () => {
 
   it("exposes expected commands on commander program and executes in-process actions", async () => {
     const names = createProgram().commands.map((c) => c.name());
-    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "release", "submit", "inspect", "list"]);
+    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "resume", "release", "submit", "inspect", "list"]);
 
     const dir = mkdtempSync(join(tmpdir(), "docket-inproc-"));
     const prevCwd = process.cwd();
@@ -240,7 +240,11 @@ describe("CLI core commands", () => {
 
       process.chdir(dir);
       await createProgram().parseAsync(["node", "docket", "init", "--local"]);
-      assert.ok(existsSync(join(dir, ".specify/gates.yml")));
+      const gates = join(dir, ".specify/gates.yml");
+      assert.ok(existsSync(gates));
+      const original = readFileSync(gates, "utf8");
+      await createProgram().parseAsync(["node", "docket", "init", "--dry-run"]);
+      assert.equal(readFileSync(gates, "utf8"), original);
 
       writeFileSync(join(dir, "src/x.ts"), "export const x = 1;\n", "utf8");
       execFileSync("git", ["add", "."], { cwd: dir, stdio: "pipe" });

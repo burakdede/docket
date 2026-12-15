@@ -7,6 +7,7 @@ import { runAllGates } from "../gate/runner.js";
 import { remember } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
 import { parseIssueUrl } from "./lease.js";
+import { primary, resumeWorkspace, reviewContext } from "./resume.js";
 import { api, githubReader } from "./read.js";
 
 const viewer = z.object({ id: z.int().positive(), login: z.string().regex(/^[\w-]+$/) });
@@ -48,7 +49,7 @@ function base(cwd: string, branch: string) {
 
 const defaults = { wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
-type Options = { wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
+type Options = { resume?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
 
 export async function executeWork(input: string, release: boolean, opts: Options, deps = defaults) {
@@ -74,6 +75,7 @@ export async function executeWork(input: string, release: boolean, opts: Options
       return after && after.facts.holder_id !== actor.id && ["available", "ask"].includes(after.facts.state)
         ? stop(0, "Released. Local files preserved.") : stop(5, "Release pending. Check the issue before retrying.");
     }
+    if (opts.resume && live.action !== "RESUME") return stop(3, "Inspect the issue. No confirmed primary PR for this account.");
     if (live.action === "ASK" && live.facts.state === "available") {
       deps.post(target, "claim");
       if (opts.wait !== false) {
@@ -92,30 +94,35 @@ export async function executeWork(input: string, release: boolean, opts: Options
       if (live.facts.state === "available") return stop(5, "Claim pending. Check docket inspect before retrying.");
     }
     const { facts, action } = live;
-    if (action === "RESUME") return stop(6, `Continue the existing PR at https://github.com/${target.repository}/pull/${facts.primary_pr}. Read current feedback before editing.`);
-    if (action !== "START") return stop(action === "STOP" ? 5 : 3, markdownBrief(facts, action));
+    if (action === "RESUME" && !opts.resume) return stop(6, `Run docket resume ${input}. Continue the existing PR at https://github.com/${target.repository}/pull/${facts.primary_pr}. Read current feedback before editing.`);
+    if (action !== "START" && action !== "RESUME") return stop(action === "STOP" ? 5 : 3, markdownBrief(facts, action));
     opts.progress?.("Ownership confirmed. Preparing your workspace.");
-    const { worktreePath } = deps.prepareIssueWorktree({
+    const pr = opts.resume ? primary(target.repository, live) : undefined;
+    let { worktreePath } = deps.prepareIssueWorktree({
       ...target, defaultBranch: live.branch, contributorLogin: actor.login, skipForkEnsure: true,
     });
+    if (pr) worktreePath = resumeWorkspace(worktreePath, target.repository, pr, live);
+    const feedback = pr ? reviewContext(target.repository, pr) : "";
     const baseRef = deps.base(worktreePath, live.branch);
-    deps.remember(worktreePath, { issue: target.repository + "#" + target.issueNumber, base: baseRef,
+    deps.remember(worktreePath, { issue: target.repository + "#" + target.issueNumber, base: baseRef, pr,
       actor: actor.id, repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent });
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
-    const message = `${brief}\n\nWorkspace ${worktreePath}`;
-    if (!agent) return { code: 0, message, worktreePath, baseRef, facts };
-    return assist(target, live, worktreePath, baseRef, message, agent, maxTurns, deps);
+    const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
+    if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
+    return assist(target, live, worktreePath, baseRef, message, agent, maxTurns, deps, pr);
   } catch {
+    if (opts.resume) return stop(5, "Could not confirm the PR or a matching workspace. Local files preserved. Check git status, the PR author and the latest commit on GitHub before retrying.");
     return stop(5, "Could not confirm GitHub or workspace state. Inspect local files and retry.");
   }
 }
 
 function assist(target: Target, live: Live, cwd: string, baseRef: string, message: string,
-  agent: SupportedAgent, maxTurns: number, deps: WorkServices) {
+  agent: SupportedAgent, maxTurns: number, deps: WorkServices, pr?: ReturnType<typeof primary>) {
   let feedback;
   for (let attempt = 0; attempt < 2; attempt++) {
     const fresh = deps.current(target);
-    if (fresh?.action !== "START" || fresh.actor.id !== live.actor.id || fresh.digest !== live.digest ||
+    if (fresh?.action !== live.action || fresh.actor.id !== live.actor.id || fresh.digest !== live.digest ||
+        (pr && (fresh.facts.primary_pr !== pr.number || primary(target.repository, fresh).head !== pr.head)) ||
         fresh.facts.revision !== live.facts.revision || fresh.facts.repository_id !== live.facts.repository_id) {
       return stop(5, "Ownership or brief changed. Review the issue.");
     }

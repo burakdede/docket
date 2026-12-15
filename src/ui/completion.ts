@@ -14,7 +14,7 @@ _docket_completions() {
   COMPREPLY=()
   cur="\${COMP_WORDS[COMP_CWORD]}"
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
-  commands="preview list inspect doctor init verify grab submit release clean completion"
+  commands="preview list inspect doctor init verify grab resume submit release clean completion"
 
   if [[ \${COMP_CWORD} -eq 1 ]]; then
     COMPREPLY=( $(compgen -W "\${commands} --help --version" -- "\${cur}") )
@@ -42,6 +42,9 @@ _docket_completions() {
     grab)
       COMPREPLY=( $(compgen -W "--no-wait --trust-project --agent --max-turns --json --help" -- "\${cur}") )
       ;;
+    resume)
+      COMPREPLY=( $(compgen -W "--trust-project --agent --max-turns --json --help" -- "\${cur}") )
+      ;;
     *)
       COMPREPLY=( $(compgen -W "--help" -- "\${cur}") )
       ;;
@@ -63,6 +66,7 @@ _docket() {
     'init:Prepare GitHub workflows'
     'verify:Run deterministic diff and test gates against a base git ref'
     'grab:Check ownership and prepare local work'
+    'resume:Continue an existing PR'
     'submit:Review and publish a draft'
     'release:Release a grant and keep files'
     'clean:Remove all local cached worktrees in ~/.docket/workspaces'
@@ -88,6 +92,9 @@ _docket() {
         grab)
           _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '--json[Print JSON]'
           ;;
+        resume)
+          _arguments '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '--json[Print JSON]'
+          ;;
         completion)
           _arguments '1:shell:(bash zsh fish)'
           ;;
@@ -107,21 +114,22 @@ complete -c docket -n '__fish_use_subcommand' -a 'inspect list submit'
 complete -c docket -n '__fish_use_subcommand' -a 'doctor' -d 'Verify git, gh CLI auth, and local coding agents'
 complete -c docket -n '__fish_use_subcommand' -a 'init' -d 'Prepare GitHub workflows'
 complete -c docket -n '__fish_use_subcommand' -a 'verify' -d 'Run deterministic diff and test gates'
+complete -c docket -n '__fish_use_subcommand' -a 'resume' -d 'Continue an existing PR'
 complete -c docket -n '__fish_use_subcommand' -a 'grab' -d 'Check ownership and prepare local work'
 complete -c docket -n '__fish_use_subcommand' -a 'release' -d 'Release a grant and keep files'
 complete -c docket -n '__fish_use_subcommand' -a 'clean' -d 'Remove all local cached worktrees'
 complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell completion script'
 
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
-complete -c docket -n '__fish_seen_subcommand_from verify grab' -l trust-project -d 'Allow project commands'
+complete -c docket -n '__fish_seen_subcommand_from verify grab resume' -l trust-project -d 'Allow project commands'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l evidence -r -d 'Observation'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l base -d 'Base git ref' -r
 complete -c docket -n '__fish_seen_subcommand_from verify' -l trust-base-config -d 'Load gates.yml from base ref'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l output -d 'Write JSON report to path' -r
 complete -c docket -n '__fish_seen_subcommand_from verify' -l json -d 'Print JSON report to stdout'
 complete -c docket -n '__fish_seen_subcommand_from grab' -l no-wait -d 'Return after requesting a claim'
-complete -c docket -n '__fish_seen_subcommand_from grab' -l agent -d 'Coding agent (claude | codex)' -xa 'claude codex'
-complete -c docket -n '__fish_seen_subcommand_from grab' -l max-turns -d 'Max turns per attempt' -r
+complete -c docket -n '__fish_seen_subcommand_from grab resume' -l agent -d 'Coding agent (claude | codex)' -xa 'claude codex'
+complete -c docket -n '__fish_seen_subcommand_from grab resume' -l max-turns -d 'Max turns per attempt' -r
 complete -c docket -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
 `;
   }

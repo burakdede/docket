@@ -43,6 +43,16 @@ Use `--no-wait` to return immediately after requesting the claim. If exit 5 repo
 
 Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. Allow one correction after a failed verification command. Review the patch yourself. Grab never pushes a branch or opens a PR.
 
+## `docket resume`
+
+Run `docket resume owner/repo#42` when you own the issue and wrote its primary PR from your fork. Docket shows the current brief, review history, the latest reply in each open thread and a comparison link if the reviewed commit differs. Open the printed workspace. It starts at the exact PR commit and leaves your original checkout and staging area intact.
+
+To use a local agent after reviewing the project, run `docket resume owner/repo#42 --agent codex --trust-project`. Substitute `claude` for Claude Code. If the PR or local files differ, Docket stops. Check `git status` and compare your commits with the PR before continuing manually. Save any local work.
+
+Run `docket verify` with updated evidence. Review and commit the changes yourself. Push to the **existing fork branch** shown by resume, update the PR evidence and request another review. The local branch name differs from the remote branch. For example, for `fork/fix-count`, run `git push fork HEAD:refs/heads/fix-count`. Docket blocks `submit` here to avoid a second PR.
+
+The GitHub comment `/docket resume` has a different purpose. A maintainer uses it to reopen a paused invitation.
+
 ## `docket release`
 
 Run `docket release owner/repo#42` before a PR binds. A pending release returns exit 5 until you can confirm it with inspect. Native assignments stay in GitHub. All local files stay in place.

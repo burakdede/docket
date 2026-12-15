@@ -136,3 +136,17 @@ it("bounds claim polls and offers a single-request mode", async () => {
   assert.equal(delay, 60_000);
   assert.deepEqual(calls, ["claim", "claim"]);
 });
+
+it("never claims on resume or trusts a different author, fork or base", async () => {
+  const { primary } = await import("../../src/github/resume.js");
+  const { calls, deps } = fixture();
+  assert.equal((await executeWork(input, false, { resume: true }, deps)).code, 3);
+  assert.deepEqual(calls, []);
+  const bound: Live = { ...live, action: "RESUME", facts: { ...live.facts, primary_pr: 87 } };
+  const head = { sha: "a".repeat(40), ref: "issue-42", repo: { full_name: "sam/widget" } };
+  const pull = { user: { id: 1 }, state: "open", base: { ref: "main" }, head };
+  for (const patch of [{ user: { id: 7 } }, { base: { ref: "next" } },
+    { head: { ...head, repo: { full_name: "lee/widget" } } }]) {
+    assert.throws(() => primary("acme/widget", bound, () => ({ ...pull, ...patch })), /author/);
+  }
+});

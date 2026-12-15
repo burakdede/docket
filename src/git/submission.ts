@@ -1,3 +1,4 @@
+import { primary } from "../github/resume.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
@@ -13,7 +14,9 @@ import { file, git, receipt, sha, workspace, type Context } from "./workspace.js
 export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject?: boolean; evidence?: string },
   resolve = current) {
   const live = resolve(coordinates(work.issue));
-  if (!matches(work, live)) throw new Error("Refresh ownership and the brief with docket grab.");
+  if (!matches(work, live) || (work.pr && primary(coordinates(work.issue).repository, live).head !== work.pr.head)) {
+    throw new Error("Refresh ownership and the brief with docket " + (work.pr ? "resume." : "grab."));
+  }
   const report = runAllGates({ cwd, baseRef: work.base, revision: work.revision,
     trustBaseConfig: true, trustProject: opts.trustProject, evidence: opts.evidence });
   const result = inspectScope(report.paths.map((filename) => ({ filename, status: "changed" })),
@@ -32,7 +35,7 @@ export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject
 }
 
 function matches(work: Context, live?: Live): live is Live {
-  return live?.action === "START" && live.actor.id === work.actor && live.digest === work.digest &&
+  return !!live && (work.pr ? live.action === "RESUME" && live.facts.primary_pr === work.pr.number : live.action === "START") && live.actor.id === work.actor && live.digest === work.digest &&
     live.facts.repository_id === work.repo && live.facts.revision === work.revision;
 }
 
@@ -66,6 +69,7 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
   services = { current, api, publish }) {
   const work = workspace(cwd);
   if (!work) throw new Error("Run submit inside a Docket workspace.");
+  if (work.pr) throw new Error("Update the existing PR after reviewing the diff.");
   const path = file(cwd, "verified");
   const record = existsSync(path) && receipt.safeParse(JSON.parse(readFileSync(path, "utf8")));
   if (!record || !record.success) throw new Error("Run docket verify with evidence first.");
