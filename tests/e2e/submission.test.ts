@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import { current } from "../../src/github/work.js";
-import { remember } from "../../src/git/workspace.js";
+import { recordVerification, remember } from "../../src/git/workspace.js";
 import { submit, verifyWorkspace } from "../../src/git/submission.js";
 import { issueSchema } from "../../src/core/decision.js";
 
@@ -47,6 +47,18 @@ it("publishes only the reviewed candidate and retains the template and user inde
     const index = readFileSync(join(cwd, ".git/index"));
     const report = verifyWorkspace(cwd, work, { evidence: "0 to 2" }, services.current);
     assert.equal(report.passed, true);
+    recordVerification(cwd, work, live.scope, { ...report, evidence: "Agent observation — 0 to 2" }, true);
+    await run(async preview => {
+      assert.equal(preview.evidenceDraft, "Agent observation — 0 to 2");
+      assert.match(preview.draft.body, /Agent observation — 0 to 2/);
+      return false;
+    });
+    writeFileSync(path, "changed after agent");
+    await assert.rejects(run(async () => true), /candidate changed/);
+    writeFileSync(path, "unstaged");
+    recordVerification(cwd, work, live.scope, { ...report, evidence: null }, true);
+    await assert.rejects(run(async () => true), /observation/);
+    recordVerification(cwd, work, live.scope, report);
     assert.equal(await run(async ({ patch, draft }) => {
       assert.match(patch, /\+unstaged/);
       assert.match(draft.body, /## Testing\n\n0 to 2/);

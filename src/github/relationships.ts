@@ -13,6 +13,7 @@ const connections = {
   previous: `timelineItems(first:100, after:$cursor, itemTypes:[DISCONNECTED_EVENT]) {
     nodes { ... on DisconnectedEvent { subject { ... on Issue { ${fields} } } source { ... on Issue { ${fields} } } } }`,
   related: `closedByPullRequestsReferences(first:100, after:$cursor, includeClosedPrs:true) { nodes { ${fields} }`,
+  available: `issues(first:100, after:$cursor, states:[OPEN], labels:["docket:available"]) { nodes { ${fields} }`,
   managed: `issues(first:100, after:$cursor, states:[OPEN],
     labels:["docket:ask","docket:available","docket:owned","docket:paused","docket:attention"]) { nodes { ${fields} }`,
 };
@@ -71,7 +72,7 @@ export function relationships(repository: string, read = graphql) {
       });
       return z.array(thread).parse(pages("threads", pr)).filter(item => !item.isResolved);
     },
-    managedIssues: () => local(pages("managed")),
+    managedIssues: (filter?: "available") => local(pages(filter ?? "managed")),
     relatedPulls: (issue: number) => local(pages("related", issue)),
     closingIssues: (pr: number) => z.array(item).parse(pages("closing", pr)),
     linkedIssues(pr: number) {

@@ -1,15 +1,14 @@
 import { primary } from "../github/resume.js";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { addEvidence, readEvidence } from "../core/evidence.js";
-import { inspectScope } from "../core/scope.js";
 import { runAllGates } from "../gate/runner.js";
 import { api } from "../github/read.js";
 import { coordinates, current, type Live } from "../github/work.js";
 import { captureCandidate } from "./candidate.js";
 
-import { file, git, receipt, sha, workspace, type Context } from "./workspace.js";
+import { file, git, recordVerification, receipt, sha, workspace, type Context } from "./workspace.js";
 
 export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject?: boolean; evidence?: string },
   resolve = current) {
@@ -19,19 +18,7 @@ export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject
   }
   const report = runAllGates({ cwd, baseRef: work.base, revision: work.revision,
     trustBaseConfig: true, trustProject: opts.trustProject, evidence: opts.evidence });
-  const result = inspectScope(report.paths.map((filename) => ({ filename, status: "changed" })),
-    report.paths.length, true, live.scope);
-  if (result.state === "outside" || result.state === "attention") {
-    report.passed = false;
-    report.violations.push({ rule: "scope", message: result.outside?.join(", ") || "Check the complete file list." });
-  }
-  const path = file(cwd, "verified");
-  writeFileSync(path, JSON.stringify(report.passed ? {
-    ...work, commit: report.candidate_commit, tree: report.candidate_tree, head: report.head_sha,
-    evidence: opts.evidence ?? "", policy: report.policy_digest,
-    commands: report.command_results.map(result => result.command),
-  } : null), { mode: 0o600 });
-  return { ...report, scope: result, contract_hash: work.digest };
+  return recordVerification(cwd, work, live.scope, report);
 }
 
 function matches(work: Context, live?: Live): live is Live {
@@ -62,6 +49,7 @@ export interface SubmissionPreview {
   draft: Draft;
   patch: string;
   summary: string;
+  evidenceDraft?: string;
 }
 
 export async function submit(cwd: string, opts: { template?: string; title?: string },
@@ -94,6 +82,9 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
   if (!title.trim() || /[\r\n]/.test(title)) throw new Error("Provide a one-line title.");
   const disclosure = saved.agent ? "\n\nAssisted by " + saved.agent + "." : "";
   const content = addEvidence(template, saved.evidence, live.heading);
+  if (saved.agentDraft && (!saved.evidence || content === template)) {
+    throw new Error("Provide your observation with docket verify --evidence.");
+  }
   if (!readEvidence(content, live.heading).reports.length) throw new Error("Provide an observation with verify --evidence.");
   const draft: Draft = {
     repository: target.repository, actor: live.actor.login, branch: `docket/${target.issueNumber}-${saved.commit.slice(0, 12)}`,
@@ -112,7 +103,8 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
     "Evidence supplied · Review the observation before submitting.",
     saved.agent ? "Assisted by " + saved.agent : "",
   ].filter(Boolean).join("\n");
-  if (!await confirm({ draft, patch, summary })) return;
+  const preview = { draft, patch, summary, ...(saved.agentDraft && { evidenceDraft: saved.evidence }) };
+  if (!await confirm(preview)) return;
   const latest = refresh();
   if (latest.branch !== draft.base || latest.actor.login !== draft.actor) throw new Error("Publication target changed.");
   return services.publish(cwd, draft);

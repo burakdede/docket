@@ -9,7 +9,7 @@ Use the current agent session. Respect project instructions, security policy, di
 
 ## Discover without claiming
 
-For a repository, run `docket list owner/repo --state available --json`. Without Docket, search GitHub for `is:issue is:open label:"docket:available"`. Selection issues use `docket:ask` and require maintainer assignment.
+For a repository, run `docket list owner/repo --state available --limit 6 --json`. Use `--label bug` when the repository uses that label and the contributor wants bug fixes. Without Docket, search GitHub for `is:issue is:open label:"docket:available"`. Selection issues use `docket:ask` and require maintainer assignment.
 
 Shortlist up to three tasks matching the request. Read the issue, linked work and relevant code or tests. Give the URL, scope, verification method and biggest uncertainty for each. Recommend the best-supported choice. Never invent candidates or reserve work during discovery.
 
@@ -29,4 +29,4 @@ Reproduce the problem first. Make the smallest in-scope change. Run project comm
 
 In a Docket workspace use `docket verify --evidence "observed result" --json` with the actual observation. Add `--trust-project` only with approval. For a new PR, preview with `docket submit --json`. For an existing PR, show the incremental diff and updated evidence. Never submit a second PR. Without the CLI, prepare the normal PR template with one closing link and the requested observation.
 
-Show the diff, checks actually run, limitations and proposed PR. Leave sign-off and interactive publication to the contributor.
+Show the diff, checks actually run, limitations and proposed PR. Show any proposed evidence verbatim for human confirmation. Leave evidence confirmation, sign-off and publication to the contributor.

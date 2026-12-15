@@ -61,7 +61,9 @@ If the primary PR closes without merging, check remaining assignments and open w
 
 ## Respond to a review
 
-After addressing feedback, request another review in GitHub. On the primary PR, the author, sponsor or a maintainer can also comment `/docket ready` to signal a response. Existing reviews stay in effect.
+After addressing feedback, request another review in GitHub from each reviewer who requested changes. Docket returns the PR to the review queue once all other checks pass. Removing a request before the reviewer responds can return the PR to the author. On the primary PR, the author, sponsor or a maintainer can also comment `/docket ready` to signal a response. Existing reviews stay in effect.
+
+For a newer commit, the card links to the comparison. When the branch advances from the reviewed commit, it shows the commit count and line changes for up to five files. Explain behavior changes in your own words.
 
 A 👀 reaction means Docket saw the command. Check the card for the result before you start work.
 

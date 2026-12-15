@@ -33,7 +33,7 @@ jobs:
       issues: ${{ steps.targets.outputs.issues }}
     steps:
       - id: targets
-        uses: burakdede/docket@38d1ac8919ec7e28a98464d7470e9c8b7ca5a5cd
+        uses: burakdede/docket@17710bed3b83bce7cd4be90b9002606e81dd4f46
 
   reconcile:
     needs: route
@@ -52,6 +52,6 @@ jobs:
       group: docket-issue-${{ matrix.issue }}
       queue: max
     steps:
-      - uses: burakdede/docket@38d1ac8919ec7e28a98464d7470e9c8b7ca5a5cd
+      - uses: burakdede/docket@17710bed3b83bce7cd4be90b9002606e81dd4f46
         with:
           issue: ${{ matrix.issue }}

@@ -1,3 +1,5 @@
+import { inspectScope } from "../core/scope.js";
+import type { runAllGates } from "../gate/runner.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +13,7 @@ const context = z.object({
 export type Context = z.infer<typeof context>;
 export const receipt = context.extend({
   tree: sha, commit: sha, head: sha, evidence: z.string(), policy: z.string(),
+  agentDraft: z.boolean().optional(),
   commands: z.array(z.string()).default([]),
 });
 
@@ -34,4 +37,23 @@ export function remember(cwd: string, input: Context) {
 export function workspace(cwd: string) {
   const path = file(cwd, "work");
   return existsSync(path) ? context.parse(JSON.parse(readFileSync(path, "utf8"))) : undefined;
+}
+
+export function recordVerification(
+  cwd: string, work: Context, scope: Parameters<typeof inspectScope>[3],
+  report: ReturnType<typeof runAllGates>, agentDraft = false,
+) {
+  const result = inspectScope(report.paths.map((filename) => ({ filename, status: "changed" })),
+    report.paths.length, true, scope);
+  if (result.state === "outside" || result.state === "attention") {
+    report.passed = false;
+    report.violations.push({ rule: "scope", message: result.outside?.join(", ") || "Check the complete file list." });
+  }
+  const path = file(cwd, "verified");
+  writeFileSync(path, JSON.stringify(report.passed ? {
+    ...work, commit: report.candidate_commit, tree: report.candidate_tree, head: report.head_sha,
+    evidence: report.evidence ?? "", agentDraft, policy: report.policy_digest,
+    commands: report.command_results.map(result => result.command),
+  } : null), { mode: 0o600 });
+  return { ...report, scope: result, contract_hash: work.digest };
 }

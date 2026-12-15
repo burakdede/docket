@@ -353,13 +353,25 @@ export async function reviewSubmission(preview: SubmissionPreview, io: {
   const show = (text: string) => io.output.write(text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "") + "\n");
   try {
     show(preview.summary);
+    let confirmed = !preview.evidenceDraft;
+    if (preview.evidenceDraft) {
+      show("\nProposed evidence\n" + preview.evidenceDraft);
+      show("Press E to confirm this observation, or Q to revise it with docket verify --evidence.");
+    }
     rl.setPrompt("\n[D] Full diff   [P] PR preview   [S] Push and open draft   [Q] Quit  ");
     rl.prompt();
     for await (const key of rl) {
       switch (key.trim().toLowerCase()) {
         case "d": show(preview.patch); break;
         case "p": show(preview.draft.title + "\n\n" + preview.draft.body); break;
-        case "s": return true;
+        case "e":
+          confirmed = true;
+          show("Evidence confirmed. Press S to submit or Q to quit.");
+          break;
+        case "s":
+          if (confirmed) return true;
+          show("Confirm the evidence with E before submitting.");
+          break;
         case "q":
         case "": return false;
         default: show("Choose D, P, S or Q.");

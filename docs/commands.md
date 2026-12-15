@@ -87,7 +87,7 @@ docket inspect owner/repo#42 --json
 docket inspect owner/repo#42 --format markdown
 ```
 
-List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --json` for agent discovery. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --label bug --limit 3 --json` for a shortlist. A limited availability search starts with the `docket:available` label and rechecks each match. Omit the limit to check all invitations, including recently expired claims whose labels have yet to refresh. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
 
 ## Local agent results
 
@@ -98,3 +98,9 @@ Docket checks client capabilities before sending a task. Codex uses a workspace-
 In a workspace prepared with grab, run `docket verify --evidence "Observed 0 files before and 2 after"`. Add `--trust-project` for approved local commands. Verify again after any edit.
 
 Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` shows the file summary, local commands that passed, scope and disclosure. Press **D** for the diff, **P** for the PR body, or **Q** to leave without publishing. Only **S** approves pushing the verified commit to a separate fork and opening a draft. Docket rechecks the candidate and ownership before pushing. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.
+
+### Confirm an agent’s evidence
+
+After a successful `grab --agent` run, Docket drafts evidence from the agent’s observations and limitations. It counts only local commands Docket ran successfully. Review the observation against the test. In `docket submit`, press **E** to confirm the evidence, then **S** to publish. Press **Q** to leave without sending anything.
+
+If the observation is missing or wrong, run `docket verify --evidence "your observation"` with the actual result. Add `--trust-project` again to run project commands. Reverify after any edit. On a resumed PR, review and add the evidence to the existing PR yourself.

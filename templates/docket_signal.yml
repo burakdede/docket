@@ -1,7 +1,7 @@
 name: Docket PR signal
 on:
   pull_request:
-    types: [opened, edited, reopened, closed, synchronize, ready_for_review, converted_to_draft]
+    types: [opened, edited, reopened, closed, synchronize, review_requested, review_request_removed, ready_for_review, converted_to_draft]
   pull_request_review:
     types: [submitted, dismissed, edited]
 

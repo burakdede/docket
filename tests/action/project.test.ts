@@ -96,11 +96,13 @@ it("reuses the review thread and separates reports, provider checks and human de
   const check = { id: 1, app: { id: 2 }, name: "test", head_sha: sha, status: "completed",
     conclusion: "success", html_url: "https://github.com/acme/project/actions/runs/1" };
   const comments: Comment[] = [];
+  let comparison: object | undefined;
   const reviews: object[] = [];
   const read = (path: string) => {
     if (path.includes("comments?")) return comments;
     if (path.includes("files?")) return [{ filename: "src/a", status: "added" }];
     if (path.includes("reviews?")) return reviews;
+    if (path.includes("compare/") && comparison) return comparison;
     if (path.includes("compare/")) throw new Error("Old head unavailable");
     if (path.includes("check-runs?")) return { total_count: 1, check_runs: [check] };
     return data;
@@ -136,9 +138,25 @@ it("reuses the review thread and separates reports, provider checks and human de
   project();
   assert.equal(updates[4]?.status, "attention");
   comments.push({ ...open, user: bot, id: 5, body: updates[4]!.body });
+  data.body = "## Evidence\nObserved 2 retries";
+  const delta = {
+    html_url: "https://github.com/acme/project/compare/old...new", status: "ahead", total_commits: 2,
+    files: [{ filename: "retry.ts", additions: 8, deletions: 1 }, { filename: "retry.test.ts", additions: 14, deletions: 0 }],
+  };
+  comparison = delta;
+  project(policy);
+  assert.match(updates.at(-1)!.body, /Changes since review/);
+  assert.match(updates.at(-1)!.body, /2 commits/);
+  assert.match(updates.at(-1)!.body, /retry.test.ts.*\+14.*-0/);
+  comparison = { ...delta, files: Array(300).fill(delta.files[0]) };
+  project(policy);
+  assert.match(updates.at(-1)!.body, /first 5/);
+  comparison = { ...delta, status: "diverged" };
+  project(policy);
+  assert.doesNotMatch(updates.at(-1)!.body, /2 commits/);
   snapshot.facts.state = "retired";
   project();
-  assert.equal(updates[5]?.status, null);
+  assert.equal(updates.at(-1)?.status, null);
   assert.throws(() => latestChecks("root", sha, () => ({ total_count: 1, check_runs: [] })), /Incomplete/);
 });
 
@@ -260,4 +278,29 @@ it("shows a self-service path and the outcomes the contributor must demonstrate"
     assert.match(body, /docket grab acme\/project#42/);
     assert.match(body, /72 hours/);
   });
+});
+
+it("returns to review only when every blocking reviewer is requested again", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const reviews = [3, 4].map(id => ({
+    user: { id }, state: "CHANGES_REQUESTED", submitted_at: new Date().toISOString(), commit_id: null,
+  }));
+  function queue(ids: number[], draft = false) {
+    let result;
+    projectReview("acme/project", snapshot, pr, parsePolicy(), (_, status) => { result = status; }, path => {
+      if (path.includes("reviews?")) return reviews;
+      if (path.includes("?")) return [];
+      return { id: 8, body: "## Evidence\nWaited 5s", changed_files: 0, head: { sha: "a".repeat(40) },
+        requested_reviewers: ids.map(id => ({ id })), created_at: at, draft, state: "open" };
+    });
+    return result;
+  }
+  assert.equal(queue([3, 9]), "author");
+  assert.equal(queue([3, 4]), "review");
+  assert.equal(queue([3, 4], true), "author");
+  assert.equal(queue([]), "author");
 });

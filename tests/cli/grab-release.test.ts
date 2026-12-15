@@ -21,6 +21,9 @@ function fixture() {
   const deps: WorkServices = {
     wait: async () => {},
     remember: () => {},
+    recordVerification: (_, work, __, report) => ({
+      ...report, contract_hash: work.digest, scope: { state: "unscoped" as const, paths: report.paths },
+    }),
     current: () => live,
     post: (_, command) => calls.push(command),
     prepareIssueWorktree(params) {
@@ -149,4 +152,21 @@ it("never claims on resume or trusts a different author, fork or base", async ()
     { head: { ...head, repo: { full_name: "lee/widget" } } }]) {
     assert.throws(() => primary("acme/widget", bound, () => ({ ...pull, ...patch })), /author/);
   }
+});
+
+it("drafts only reported observations and counts the checks Docket actually ran", async () => {
+  const { deps } = fixture();
+  const pass = deps.runAllGates;
+  deps.runAgent = () => ({ version: "1", report: {
+    result: "done", observations: ["Waited 5s"], checks: ["claimed check"], limitations: ["No proxy"],
+  } });
+  deps.runAllGates = params => ({
+    ...pass(params), command_results: [{ command: "npm test", exit_code: 0, output: "private log" }],
+  });
+  const result = await executeWork(input, false, opts, deps);
+  assert.partialDeepStrictEqual(result, { report: {
+    evidence: "Agent observation — Waited 5s\n\nLimitation: No proxy\n\nLocal verification commands passed: 1",
+  } });
+  const empty = await executeWork(input, false, opts, fixture().deps);
+  assert.match(empty.message, /verify --evidence/);
 });

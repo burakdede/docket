@@ -26,9 +26,15 @@ const checkPage = z.object({
 const review = z.object({
   user: z.object({ id }), state: z.string(), submitted_at: time, commit_id: sha.nullable(),
 });
+const count = z.int().nonnegative();
+const changes = z.object({
+  html_url: z.url(), status: z.string(), total_commits: count,
+  files: z.array(z.object({ filename: z.string(), additions: count, deletions: count })),
+});
 const file = z.object({ filename: z.string(), previous_filename: z.string().optional(), status: z.string() });
 const details = z.object({
   id, body: z.string().nullable(), changed_files: z.int().nonnegative(), head: z.object({ sha }),
+  requested_reviewers: z.array(z.object({ id })).default([]),
   created_at: time, draft: z.boolean(), state: z.string(),
 });
 
@@ -87,7 +93,9 @@ export function projectReview(
   const ready = comments.findLast((entry) => entry.user.type === "User" && entry.created_at === entry.updated_at &&
     parseCommand("created", entry.user.type, entry.body)?.kind === "ready" &&
     (entry.user.id === pr.authorId || entry.user.id === facts.holder_id || snapshot.mayManage(entry.user)));
-  const requestedChanges = outstanding.some((item) => !ready || item.submitted_at >= ready.created_at);
+  const requested = new Set(data.requested_reviewers.map(user => user.id));
+  const requestedChanges = outstanding.some(item =>
+    !requested.has(item.user.id) && (!ready || item.submitted_at >= ready.created_at));
   const checks = assessChecks(policy.checks, head, policy.checks.length ? latestChecks(root, head, read) : []);
   const attention: string[] = [];
   if (facts.state === "changed" || facts.state === "attention") attention.push(facts.reason);
@@ -110,10 +118,19 @@ export function projectReview(
   });
   const reviewed = reviews.at(-1)?.commit_id;
   let comparison;
+  let summary;
   if (reviewed && reviewed !== head) {
     let link: string | null = null;
     try {
-      link = z.object({ html_url: z.url() }).parse(read(`${root}/compare/${reviewed}...${head}`)).html_url;
+      const delta = changes.parse(read(`${root}/compare/${reviewed}...${head}`));
+      link = delta.html_url;
+      if (delta.status === "ahead") {
+        const commits = delta.total_commits === 1 ? "1 commit" : delta.total_commits + " commits";
+        summary = [
+          `**Changes since review** · ${commits}${delta.files.length > 5 ? " · first 5 files" : ""}`,
+          ...delta.files.slice(0, 5).map(file => `- ${plain(file.filename)} · +${file.additions} -${file.deletions}`),
+        ].join("\n");
+      }
     } catch {
       link = null;
     }
@@ -135,9 +152,10 @@ export function projectReview(
     facts.acceptance && "**Acceptance criteria**\n" + facts.acceptance.map((item) => "- " + plain(item)).join("\n"),
     `**Requested** · ${plain(facts.evidence)}`,
     `**Observed** · [${count} at ${head.slice(0, 7)}](${url}/files). ${scope}. ${signals.join(", ") || "CI not evaluated by Docket."}`,
-    `**Review** · ${outstanding.length} outstanding change requests · [Diff](${url}/files) · [Checks](${url}/checks)`,
+    `**Review** · ${outstanding.length} outstanding change requests${outstanding.length && !requestedChanges ? " (response ready)" : ""} · [Diff](${url}/files) · [Checks](${url}/checks)`,
     `**[Contributor reports](${url})** · ${plain(evidence?.reports.join(" ").slice(0, 1500) ?? "") || "No observation supplied."}`,
     evidence?.limitations.length && "Reproduction has limitations. Review the contributor’s explanation.",
+    summary,
     comparison && `[${comparison.text}](${comparison.url})`,
     `**Next** · ${plain(response.reasons.join(". "))}`,
     `**Reviewer decision** · ${plain(invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" "))}`,
