@@ -79,7 +79,7 @@ docket completion fish > ~/.config/fish/completions/docket.fish
 
 ## `docket inspect` and `docket list`
 
-Use an authenticated GitHub CLI. Both commands read directly from GitHub.
+Use an authenticated GitHub CLI. Both commands read directly from GitHub. In a terminal, `inspect` shows the owner, brief and next step. Piping it produces Markdown. Use `--json` for automation or `--format terminal` to keep the terminal layout.
 
 ```sh
 docket list owner/repo --state available

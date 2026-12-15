@@ -197,3 +197,46 @@ it("stops a shortlist after live matches, skipping stale claims and other labels
   assert.deepEqual(result.issues.map((issue: { issue: number }) => issue.issue), [3, 4]);
   assert.deepEqual(visited, [1, 2, 3, 4]);
 });
+
+it("shows the next step on a terminal and preserves explicit Markdown and JSON", async t => {
+  const tty = process.stdout.isTTY;
+  const colors = process.env.NO_COLOR;
+  const output = t.mock.method(console, "log", () => {});
+  const program = new Command();
+  const run = async (...args: string[]) => {
+    await program.parseAsync(["node", "docket", ...args]);
+    return String(output.mock.calls.at(-1)!.arguments[0]);
+  };
+  try {
+    Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+    process.env.NO_COLOR = "1";
+    registerReads(program, () => githubReader(repo, request, links), () => lee);
+    const view = await run("inspect", repo + "#42");
+    assert.match(view, /docket resume acme\/project#42/);
+    assert.match(view, /PR #87/);
+    assert.doesNotMatch(view, /\x1b|\*\*/);
+    assert.match(await run("list", repo), /acme\/project.*1 invitation/);
+    assert.match(await run("inspect", repo + "#42", "--format", "markdown"), /\*\*RESUME\*\*/);
+    assert.equal(JSON.parse(await run("inspect", repo + "#42", "--json")).action, "RESUME");
+  } finally {
+    Object.defineProperty(process.stdout, "isTTY", { value: tty, configurable: true });
+    if (colors === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = colors;
+  }
+});
+
+it("wraps narrow briefs and removes terminal controls from project text", async () => {
+  const { terminalIssue, terminalList } = await import("../../src/ui/invitations.js");
+  const original = githubReader(repo, request, links).inspect(42)!.facts;
+  const issue = {
+    ...original, state: "available" as const, holder_login: null, primary_pr: null,
+    goal: "Retry after 429\x1b[2J", acceptance: ["Preserve existing behavior when the delay is invalid"],
+    exclude: ["New APIs"], review: "Check limits", labels: ["bug\x1b[2J"], related_prs: [8],
+  };
+  const brief = terminalIssue(repo, issue, "ASK", 40);
+  assert.match(brief, /Accept\n    Preserve existing behavior when the\n    delay is invalid/);
+  assert.match(brief, /\/docket claim/);
+  assert.doesNotMatch(brief + terminalList(repo, [issue, original]), /\x1b\[2J/);
+  assert.match(terminalIssue(repo, original, "OTHER"), /Coordinate with the owner/);
+  assert.match(terminalIssue(repo, original, "STOP"), /Reason/);
+});

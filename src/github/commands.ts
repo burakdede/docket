@@ -1,3 +1,4 @@
+import { terminalIssue, terminalList } from "../ui/invitations.js";
 import type { Command } from "commander";
 import { z } from "zod";
 import { markdownBrief, nextAction, type Issue } from "../core/decision.js";
@@ -17,7 +18,7 @@ export function registerReads(program: Command, reader = githubReader, request =
   program.command("inspect <issue>")
     .description("Check current ownership and the next step on GitHub")
     .option("--json", "Write one viewer-specific decision")
-    .option("--format <format>", "Output format", "markdown")
+    .option("--format <format>", "Output format (terminal, markdown, json)", process.stdout.isTTY ? "terminal" : "markdown")
     .action((input: string, opts: { json?: boolean; format: string }) => {
       const json = !!opts.json || opts.format === "json";
       let coords;
@@ -25,9 +26,9 @@ export function registerReads(program: Command, reader = githubReader, request =
         coords = parseIssueUrl(input);
         repositoryName.parse(`${coords.owner}/${coords.repo}`);
         z.int().positive().parse(coords.issueNumber);
-        z.enum(["markdown", "json"]).parse(opts.format);
+        z.enum(["terminal", "markdown", "json"]).parse(opts.format);
       } catch {
-        return stop(json, 2, "Expected owner/repo#number and Markdown or JSON format.");
+        return stop(json, 2, "Expected owner/repo#number and terminal, markdown or json format.");
       }
       try {
         const actor = viewer.parse(request("user"));
@@ -35,7 +36,9 @@ export function registerReads(program: Command, reader = githubReader, request =
         const issue = reader(`${owner}/${repo}`).inspect(issueNumber)?.facts;
         if (!issue) return stop(json, 0, "No current invitation. Ask a maintainer.");
         const action = nextAction(issue, actor.id, Date.now());
-        console.log(json ? JSON.stringify({ ...issue, action }) : markdownBrief(issue, action));
+        if (json) console.log(JSON.stringify({ ...issue, action }));
+        else if (opts.format === "terminal") console.log(terminalIssue(owner + "/" + repo, issue, action));
+        else console.log(markdownBrief(issue, action));
       } catch {
         stop(json, 5, "Unable to verify ownership. Check GitHub access and retry.");
       }
@@ -64,6 +67,7 @@ export function registerReads(program: Command, reader = githubReader, request =
         }
         if (opts.json) console.log(JSON.stringify({ repository, issues }));
         else if (!issues.length) console.log("No matching invitations in " + repository + ".");
+        else if (process.stdout.isTTY) console.log(terminalList(repository, issues));
         else {
           const lines = [opts.state === "available" ? "Available contributions" : "Invitations in " + repository];
           for (const issue of issues) {
