@@ -277,6 +277,8 @@ it("shows a self-service path and the outcomes the contributor must demonstrate"
     assert.match(body, /Review: Check limits/);
     assert.match(body, /docket grab acme\/project#42/);
     assert.match(body, /72 hours/);
+    assert.ok(body.includes("https://github.com/acme/project/issues/42"));
+    assert.match(body, /Wait for my approval before claiming or editing/);
   });
 });
 
