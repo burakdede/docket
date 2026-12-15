@@ -13,7 +13,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
   const actor = { login: "sam", type: "User", id: 1 };
   const time = "2026-01-01T00:00:00Z";
   const env = {
-    PATH: root + ":" + process.env.PATH, HOME: root, DOCKET_HOME: join(root, "local"),
+    GITHUB_TOKEN: "fixture", PATH: root + ":" + process.env.PATH, HOME: root, DOCKET_HOME: join(root, "local"),
     GIT_AUTHOR_NAME: "Lee", GIT_AUTHOR_EMAIL: "lee@example.com",
     GIT_COMMITTER_NAME: "Lee", GIT_COMMITTER_EMAIL: "lee@example.com",
     GIT_CONFIG_NOSYSTEM: "1", FIXTURE_STATE: file,
@@ -58,6 +58,14 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.equal(run(root, 0, "inspect", issue).action, "START");
     const { worktreePath } = run(root, 0, "grab", issue);
     const changed = join(worktreePath, "new.txt");
+    for (const agent of ["codex", "claude"]) {
+      writeFileSync(join(root, agent), readFileSync("tests/fixtures/agent.cjs"), { mode: 0o755 });
+      const result = run(root, 0, "grab", issue, "--agent", agent, "--trust-project");
+      assert.equal(result.agent.version, agent + " fixture");
+      assert.match(result.report.evidence, /File count 0 to 1/);
+      assert.equal(readFileSync(changed, "utf8"), "new file");
+      rmSync(changed);
+    }
     writeFileSync(changed, "new file");
     assert.equal(run(root, 0, "grab", issue).worktreePath, worktreePath);
     assert.ok(existsSync(changed));
@@ -71,6 +79,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.match(preview.summary, /No path scope configured/);
     assert.match(preview.draft.body, /Fixes #42/);
     assert.match(preview.patch, /new file/);
+    assert.doesNotMatch(preview.patch, /TASK\.md/);
     git("-C", worktreePath, "push", "origin", report.candidate_commit + ":refs/pull/87/head");
     Object.assign(state, { head: report.candidate_commit, requested: true });
     state.linked = true;
@@ -95,6 +104,11 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     writeFileSync(file, JSON.stringify(state));
     assert.equal(git("-C", resumed.worktreePath, "rev-parse", "HEAD"), report.candidate_commit);
     assert.equal(run(root, 0, "resume", issue).worktreePath, resumed.worktreePath);
+    for (const agent of ["codex", "claude"]) {
+      const result = run(root, 0, "resume", issue, "--agent", agent, "--trust-project");
+      assert.equal(result.agent.version, agent + " fixture");
+      assert.equal(result.worktreePath, resumed.worktreePath);
+    }
     assert.equal((await local(resumed.worktreePath, 0, "verify")).files_changed, 1);
     assert.equal(run(resumed.worktreePath, 5, "submit").draft, undefined);
     writeFileSync(join(resumed.worktreePath, "test.txt"), "pending edits");

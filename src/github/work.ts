@@ -3,8 +3,8 @@ import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { AgentFailure, compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
-import { runAllGates } from "../gate/runner.js";
-import { recordVerification, remember, type Context } from "../git/workspace.js";
+import { gateConfigAt, runAllGates } from "../gate/runner.js";
+import { git, recordVerification, remember, type Context } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
 import { parseIssueUrl } from "./lease.js";
 import { primary, resumeWorkspace, reviewContext } from "./resume.js";
@@ -47,7 +47,7 @@ function base(cwd: string, branch: string) {
     { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 }
 
-const defaults = { recordVerification, wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
+const defaults = { git, gateConfigAt, recordVerification, wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
 type Options = { resume?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
@@ -120,17 +120,24 @@ export async function executeWork(input: string, release: boolean, opts: Options
 function assist(target: Target, live: Live, cwd: string, work: Context, message: string,
   agent: SupportedAgent, maxTurns: number, deps: WorkServices) {
   const { base: baseRef, pr } = work;
+  const head = deps.git(cwd, "rev-parse", "HEAD");
+  const config = deps.gateConfigAt(baseRef, cwd);
+  function stillCurrent() {
+    const fresh = deps.current(target);
+    return deps.git(cwd, "rev-parse", "HEAD") === head &&
+      fresh?.action === live.action && fresh.actor.id === live.actor.id && fresh.digest === live.digest &&
+      fresh.branch === live.branch && JSON.stringify(fresh.scope) === JSON.stringify(live.scope) &&
+      fresh.facts.revision === live.facts.revision && fresh.facts.repository_id === live.facts.repository_id &&
+      (!pr || (fresh.facts.primary_pr === pr.number && primary(target.repository, fresh).head === pr.head));
+  }
+  const changed = { ...stop(5, `Ownership, scope, checkout or PR changed. Review the issue and inspect local files in ${cwd}.`),
+    worktreePath: cwd };
   let feedback;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const fresh = deps.current(target);
-    if (fresh?.action !== live.action || fresh.actor.id !== live.actor.id || fresh.digest !== live.digest ||
-        (pr && (fresh.facts.primary_pr !== pr.number || primary(target.repository, fresh).head !== pr.head)) ||
-        fresh.facts.revision !== live.facts.revision || fresh.facts.repository_id !== live.facts.repository_id) {
-      return stop(5, "Ownership or brief changed. Review the issue.");
-    }
+    if (!stillCurrent()) return changed;
     const taskPath = deps.compileTaskPrompt({
       worktreePath: cwd, baseRef, issueNumber: target.issueNumber, issueTitle: live.facts.goal,
-      issueBody: message, retryFeedback: feedback,
+      issueBody: message, scope: live.scope, config: config ?? undefined, retryFeedback: feedback,
     });
     let result;
     try {
@@ -140,6 +147,7 @@ function assist(target: Target, live: Live, cwd: string, work: Context, message:
       return { ...stop(5, `${reason} Open ${cwd} and run git status and git diff. Keep untracked files. Brief: ${taskPath}`),
         worktreePath: cwd, taskPath };
     }
+    if (!stillCurrent()) return changed;
     const report = deps.runAllGates({ baseRef, trustBaseConfig: true, trustProject: true,
       cwd, revision: live.facts.revision });
     const observation = result.report.observations.map(line => line.trim()).filter(Boolean).join(" ");

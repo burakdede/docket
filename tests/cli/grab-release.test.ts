@@ -31,6 +31,8 @@ function fixture() {
       calls.push("prepare");
       return { worktreePath: "local", branchName: "local", forkFullName: "sam/widget" };
     },
+    git: () => "head",
+    gateConfigAt: () => null,
     base: () => "a".repeat(40),
     compileTaskPrompt(params) { calls.push(params.retryFeedback ?? "initial"); return "task"; },
     runAgent() {
@@ -169,4 +171,17 @@ it("drafts only reported observations and counts the checks Docket actually ran"
   } });
   const empty = await executeWork(input, false, opts, fixture().deps);
   assert.match(empty.message, /verify --evidence/);
+});
+
+it("keeps the patch without running checks if ownership changes during the edit", async () => {
+  const { deps } = fixture();
+  let reads = 0;
+  deps.current = () => ++reads <= 2 ? live : { ...live, action: "OTHER" };
+  let verified = false;
+  const gates = deps.runAllGates;
+  deps.runAllGates = params => { verified = true; return gates(params); };
+  const result = await executeWork(input, false, opts, deps);
+  assert.equal(verified, false);
+  assert.equal(result.code, 5);
+  assert.match(result.message, /Ownership/);
 });
