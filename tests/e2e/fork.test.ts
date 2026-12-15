@@ -43,7 +43,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     }
   }
   const previous = process.env;
-  process.env = { ...previous, ...env };
+  process.env = { ...env };
   try {
     git("init", "-b", "main", "project");
     writeFileSync(join(root, "project/test.txt"), "base");
