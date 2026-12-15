@@ -118,7 +118,7 @@ describe("buildAgentInvocation & runAgent", () => {
 it("requires a separate final report and refuses missing capabilities", () => {
   const answer = { result: "Changed", observations: ["0 to 2"], checks: [], limitations: ["No tests"] };
   for (const agent of ["codex", "claude"] as const) {
-    let help = "--output-format --json-schema --sandbox --json --output-schema --output-last-message";
+    let help = "--print --output-format --json-schema --sandbox --json --output-schema --output-last-message";
     let valid = true;
     const spawnFn = ((_cmd: string, args: string[]) => {
       if (args.includes("--help")) return { status: 0, stdout: help };
@@ -137,4 +137,28 @@ it("requires a separate final report and refuses missing capabilities", () => {
     help = "";
     assert.throws(run, /Unsupported/);
   }
+});
+
+it("refuses partial flag matches before submitting any model prompt", () => {
+  const calls: string[][] = [];
+  const spawnFn = ((_cmd: string, args: string[]) => {
+    calls.push(args);
+    return { status: 0, stdout: args.includes("--version") ? "1" :
+      "--sandbox --output-schema --output-last-message --json-events" };
+  }) as unknown as typeof spawnSync;
+  assert.throws(() => runAgent({ agent: "codex", worktreePath: ".", taskPath: "task", spawnFn }), /--json/);
+  assert.equal(calls.length, 2);
+});
+
+it("reports Claude permission denials without copying private tool inputs", () => {
+  const spawnFn = ((_cmd: string, args: string[]) => {
+    if (args.includes("--help")) return { status: 0, stdout: "--print --output-format --json-schema" };
+    if (args.includes("--version")) return { status: 0, stdout: "2.1" };
+    return { status: 0, stdout: JSON.stringify({
+      is_error: false, permission_denials: [{ tool_name: "Edit", tool_input: "private" }],
+      structured_output: { result: "done", observations: [], checks: [], limitations: [] },
+    }) };
+  }) as unknown as typeof spawnSync;
+  assert.throws(() => runAgent({ agent: "claude", worktreePath: ".", taskPath: "task", spawnFn }),
+    { message: "Claude Code denied a tool request. Review the patch in your existing session." });
 });

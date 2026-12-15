@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from "node:child_process";
+import { AgentFailure, probeAgent } from "./agent/adapters.js";
+import { execFileSync } from "node:child_process";
 import { lstatSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
@@ -188,9 +189,16 @@ Examples:
         }
       }
 
-      const agents = ["claude", "codex"].filter(
-        (bin) => spawnSync(bin, ["--version"], { stdio: "ignore" }).status === 0
-      );
+      const agents: string[] = [];
+      for (const agent of ["claude", "codex"] as const) {
+        try {
+          const version = probeAgent(agent, process.cwd());
+          agents.push(agent);
+          okLine(agent, version);
+        } catch (error) {
+          console.log(ui.dim(error instanceof AgentFailure ? error.message : `Unable to check ${agent}.`));
+        }
+      }
       if (agents.length === 0) {
         console.log("Coding agents are optional. Continue with a manual workspace.");
       } else {

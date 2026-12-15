@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
-import { compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
+import { AgentFailure, compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
 import { runAllGates } from "../gate/runner.js";
 import { recordVerification, remember, type Context } from "../git/workspace.js";
@@ -135,8 +135,10 @@ function assist(target: Target, live: Live, cwd: string, work: Context, message:
     let result;
     try {
       result = deps.runAgent({ agent, worktreePath: cwd, taskPath, maxTurns });
-    } catch {
-      return stop(5, `No valid agent report. Review the local patch and brief at ${taskPath}.`);
+    } catch (error) {
+      const reason = error instanceof AgentFailure ? error.message : "No valid agent report.";
+      return { ...stop(5, `${reason} Open ${cwd} and run git status and git diff. Keep untracked files. Brief: ${taskPath}`),
+        worktreePath: cwd, taskPath };
     }
     const report = deps.runAllGates({ baseRef, trustBaseConfig: true, trustProject: true,
       cwd, revision: live.facts.revision });
