@@ -15,6 +15,8 @@ const report = z.strictObject({
   limitations: z.array(z.string()),
 });
 const schema = JSON.stringify(z.toJSONSchema(report));
+// Claude Code 2.1.347 rejects the default 2020-12 dialect before sending a request.
+const claudeSchema = JSON.stringify(z.toJSONSchema(report, { target: "draft-07" }));
 
 const DEFAULT_AGENT_TIMEOUT_MS = 20 * 60_000;
 
@@ -103,7 +105,7 @@ export function buildAgentInvocation(params: {
   if (params.agent === "claude") {
     const turns = z.int().positive().parse(params.maxTurns ?? 25);
     return { cmd: "claude", args: [
-      "-p", prompt, "--output-format", "json", "--json-schema", schema, "--max-turns", String(turns),
+      "-p", prompt, "--output-format", "json", "--json-schema", claudeSchema, "--max-turns", String(turns),
     ] };
   }
   return { cmd: "codex", args: [
@@ -120,6 +122,9 @@ function client(agent: SupportedAgent, cwd: string, spawn = spawnSync) {
   return (args: string[], timeout = 10000) => {
     const result = spawn(agent, args, { cwd, env, timeout, stdio: "pipe", maxBuffer: 8 * 1024 * 1024 });
     if (result.error && "code" in result.error && result.error.code === "ENOENT") throw new AgentFailure(`${agent} not found on PATH.`);
+    if (agent === "claude" && result.status !== 0 && result.stderr?.includes("--json-schema is not a valid JSON Schema")) {
+      throw new AgentFailure("Claude Code rejected the report schema. Check the installed client version.");
+    }
     if (result.status !== 0) throw new AgentFailure(`${agent} exited with status ${result.status ?? "timeout"}.`);
     return result.stdout.toString();
   };

@@ -83,6 +83,10 @@ describe("buildAgentInvocation & runAgent", () => {
     assert.equal(claude.cmd, "claude");
     assert.ok(!claude.args.includes("--allowedTools"));
     assert.ok(claude.args.includes("--json-schema"));
+    const schema = JSON.parse(claude.args[claude.args.indexOf("--json-schema") + 1]!);
+    assert.equal(schema.$schema, "http://json-schema.org/draft-07/schema#");
+    assert.deepEqual(schema.required, ["result", "observations", "checks", "limitations"]);
+    assert.equal(schema.additionalProperties, false);
     assert.ok(claude.args.includes("--max-turns"));
     assert.ok(claude.args.includes("15"));
 
@@ -164,4 +168,12 @@ it("reports Claude permission denials without copying private tool inputs", () =
   }) as unknown as typeof spawnSync;
   assert.throws(() => runAgent({ agent: "claude", worktreePath: ".", taskPath: "task", spawnFn }),
     { message: "Claude Code denied a tool request. Review the patch in your existing session." });
+});
+
+it("explains a Claude schema rejection without exposing stderr", () => {
+  const spawnFn = ((_cmd: string, args: string[]) => args.includes("-p")
+    ? { status: 1, stderr: Buffer.from("Error: --json-schema is not a valid JSON Schema: private detail") }
+    : { status: 0, stdout: "--print --output-format --json-schema" }) as unknown as typeof spawnSync;
+  assert.throws(() => runAgent({ agent: "claude", worktreePath: ".", taskPath: "task", spawnFn }),
+    { message: "Claude Code rejected the report schema. Check the installed client version." });
 });
