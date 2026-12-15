@@ -42,8 +42,8 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
       process.chdir(before);
     }
   }
-  const previous = process.env;
-  process.env = { ...env };
+  const previous = { ...process.env };
+  Object.assign(process.env, env);
   try {
     git("init", "-b", "main", "project");
     writeFileSync(join(root, "project/test.txt"), "base");
@@ -101,7 +101,10 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.match(run(root, 5, "resume", issue).message, /preserved/);
     assert.equal(readFileSync(changed, "utf8"), "new file");
   } finally {
-    process.env = previous;
+    for (const key of Object.keys(env)) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
     rmSync(root, { recursive: true, force: true });
   }
 });
