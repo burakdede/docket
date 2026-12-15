@@ -19,6 +19,7 @@ const live: Live = {
 function fixture() {
   const calls: string[] = [];
   const deps: WorkServices = {
+    wait: async () => {},
     remember: () => {},
     current: () => live,
     post: (_, command) => calls.push(command),
@@ -43,32 +44,32 @@ function fixture() {
   return { deps, calls };
 }
 
-it("starts no work on invalid input, stale state, a disputed claim or an existing PR", () => {
+it("starts no work on invalid input, stale state, a disputed claim or an existing PR", async () => {
   const { deps, calls } = fixture();
-  for (const bad of ["../repo#42", "owner/..#1", "invalid"]) assert.equal(executeWork(bad, false, {}, deps).code, 2);
-  assert.equal(executeWork(input, false, { agent: "unknown" }, deps).code, 2);
-  assert.equal(executeWork(input, false, { agent: "codex" }, deps).code, 6);
-  assert.equal(executeWork(input, false, { maxTurns: "-1" }, deps).code, 2);
+  for (const bad of ["../repo#42", "owner/..#1", "invalid"]) assert.equal((await executeWork(bad, false, {}, deps)).code, 2);
+  assert.equal((await executeWork(input, false, { agent: "unknown" }, deps)).code, 2);
+  assert.equal((await executeWork(input, false, { agent: "codex" }, deps)).code, 6);
+  assert.equal((await executeWork(input, false, { maxTurns: "-1" }, deps)).code, 2);
   for (const action of ["ASK", "OTHER", "STOP", "RESUME"] as const) {
     deps.current = () => ({ ...live, action });
-    assert.ok(executeWork(input, false, opts, deps).code);
+    assert.ok((await executeWork(input, false, opts, deps)).code);
   }
   deps.current = () => undefined;
-  assert.equal(executeWork(input, false, opts, deps).code, 3);
+  assert.equal((await executeWork(input, false, opts, deps)).code, 3);
   assert.deepEqual(calls, []);
   assert.throws(() => current(coordinates(input), () => null));
 });
 
-it("prepares manually by default and checks freshness again before execution", () => {
+it("prepares manually by default and checks freshness again before execution", async () => {
   const { deps, calls } = fixture();
-  assert.equal(executeWork(input, false, {}, deps).code, 0);
+  assert.equal((await executeWork(input, false, {}, deps)).code, 0);
   let reads = 0;
   deps.current = () => ++reads === 1 ? live : { ...live, digest: "new" };
-  assert.equal(executeWork(input, false, opts, deps).code, 5);
+  assert.equal((await executeWork(input, false, opts, deps)).code, 5);
   assert.deepEqual(calls, ["prepare", "prepare"]);
 });
 
-it("permits one correction, leaves publication to a human and stops on invalid reports", () => {
+it("permits one correction, leaves publication to a human and stops on invalid reports", async () => {
   for (const succeeds of [true, false]) {
     const { deps, calls } = fixture();
     const pass = deps.runAllGates;
@@ -76,24 +77,62 @@ it("permits one correction, leaves publication to a human and stops on invalid r
     deps.runAllGates = (params) => ++attempts === 2 && succeeds ? pass(params) : {
       ...pass(params), passed: false, violations: [{ rule: "verification_command_failed", message: "private log" }],
     };
-    assert.equal(executeWork(input, false, opts, deps).code, succeeds ? 0 : 4);
+    assert.equal((await executeWork(input, false, opts, deps)).code, succeeds ? 0 : 4);
     assert.deepEqual(calls, ["prepare", "initial", "agent", "verification_command_failed", "agent"]);
     deps.runAgent = () => { throw new Error("malformed"); };
-    assert.equal(executeWork(input, false, opts, deps).code, 5);
+    assert.equal((await executeWork(input, false, opts, deps)).code, 5);
   }
 });
 
-it("does not mistake posting a command for ownership or confirmed release", () => {
+it("does not mistake posting a command for ownership or confirmed release", async () => {
   const { deps, calls } = fixture();
   const free = { ...live, action: "ASK" as const, facts: { ...live.facts, state: "available" as const, holder_id: null } };
   deps.current = () => free;
-  assert.equal(executeWork(input, false, opts, deps).code, 5);
+  assert.equal((await executeWork(input, false, opts, deps)).code, 5);
   deps.current = () => ({ ...live, kind: "native" });
-  assert.equal(executeWork(input, true, {}, deps).code, 3);
+  assert.equal((await executeWork(input, true, {}, deps)).code, 3);
   deps.current = () => live;
-  assert.equal(executeWork(input, true, {}, deps).code, 5);
+  assert.equal((await executeWork(input, true, {}, deps)).code, 5);
   let reads = 0;
   deps.current = () => ++reads === 1 ? live : free;
-  assert.equal(executeWork(input, true, {}, deps).code, 0);
+  assert.equal((await executeWork(input, true, {}, deps)).code, 0);
   assert.deepEqual(calls, ["claim", "release", "release"]);
+});
+
+it("waits for the same actor and revision before preparing a claimed workspace", async () => {
+  const available: Live = { ...live, action: "ASK", facts: {
+    ...live.facts, state: "available", mode: "self", holder_id: null, holder_login: null,
+  } };
+  const owned: Live = { ...live, kind: "self", facts: { ...live.facts, mode: "self" } };
+  for (const [result, code] of [
+    [owned, 0],
+    [{ ...owned, actor: { id: 2, login: "jo" } }, 5],
+    [{ ...owned, action: "OTHER" }, 3],
+    [{ ...owned, digest: "replaced" }, 5],
+    [{ ...owned, facts: { ...owned.facts, revision: 2 } }, 5],
+    [undefined, 5],
+  ] as const) {
+    const { deps, calls } = fixture();
+    let reads = 0;
+    deps.current = () => ++reads <= 2 ? available : result;
+    const outcome = await executeWork(input, false, {}, deps);
+    assert.equal(outcome.code, code);
+    assert.deepEqual(calls, code === 0 ? ["claim", "prepare"] : ["claim"]);
+  }
+});
+
+
+it("bounds claim polls and offers a single-request mode", async () => {
+  const { deps, calls } = fixture();
+  const free: Live = { ...live, action: "ASK", facts: {
+    ...live.facts, state: "available", mode: "self", holder_id: null, holder_login: null,
+  } };
+  deps.current = () => free;
+  let delay = 0;
+  deps.wait = async ms => { delay += ms; };
+  assert.equal((await executeWork(input, false, { wait: false }, deps)).code, 5);
+  assert.equal(delay, 0);
+  assert.equal((await executeWork(input, false, {}, deps)).code, 5);
+  assert.equal(delay, 60_000);
+  assert.deepEqual(calls, ["claim", "claim"]);
 });

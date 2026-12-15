@@ -17,7 +17,7 @@ Shortlist up to three tasks matching the request. Read the issue, linked work an
 
 Use `docket inspect owner/repo#42 --json`. Compare the signed-in identity from `gh api user --jq .id` against the holder, repository, revision and primary PR. Without the CLI, read fresh GitHub comments, assignments and linked work. If live reads fail or disagree, stop. A copied status card alone cannot authorize work.
 
-- **ASK** — After an explicit request to take self-service work, use `docket grab owner/repo#42 --json` or post one `/docket claim` on GitHub. Wait for confirmation. Never repeat a pending claim. For selection, propose an approach and wait.
+- **ASK** — After an explicit request to take self-service work, use `docket grab owner/repo#42 --json` or post one `/docket claim` on GitHub. Grab waits for confirmation and returns the workspace on success. If pending, refresh with inspect. Never repeat a pending claim. For selection, propose an approach and wait.
 - **OTHER** — Point to existing work or choose another invitation.
 - **STOP** — Explain what needs resolution before editing.
 - **START** — Confirm the current base and use the prepared workspace or the project’s ordinary fork workflow.

@@ -37,7 +37,9 @@ Exit 4 means a policy or command failed. Exit 6 means commands await approval. W
 
 ## `docket grab`
 
-Run `docket grab owner/repo#42` to check ownership. An available invitation receives a claim request. Wait for confirmation and check `docket inspect owner/repo#42`. An assigned issue opens a local workspace. If a PR already exists, continue there.
+Run `docket grab owner/repo#42` to check ownership. For available work, Docket requests a claim once and checks GitHub up to six times over a minute, plus network time. It prepares the workspace as soon as ownership is confirmed. An existing assignment skips the wait. If a PR already exists, continue there.
+
+Use `--no-wait` to return immediately after requesting the claim. If exit 5 reports a pending claim, check `docket inspect owner/repo#42`. Wait for `START` before running grab again.
 
 Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. Allow one correction after a failed verification command. Review the patch yourself. Grab never pushes a branch or opens a PR.
 

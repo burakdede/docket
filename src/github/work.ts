@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
@@ -45,12 +46,12 @@ function base(cwd: string, branch: string) {
     { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 }
 
-const defaults = { remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
+const defaults = { wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
-type Options = { agent?: string; maxTurns?: string; trustProject?: boolean };
+type Options = { wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
 
-export function executeWork(input: string, release: boolean, opts: Options, deps = defaults) {
+export async function executeWork(input: string, release: boolean, opts: Options, deps = defaults) {
   let target;
   try {
     target = coordinates(input);
@@ -63,22 +64,37 @@ export function executeWork(input: string, release: boolean, opts: Options, deps
   if (!Number.isSafeInteger(maxTurns) || maxTurns < 1) return stop(2, "Expected a positive turn count.");
   if (agent && !opts.trustProject) return stop(6, "Review the project and pass --trust-project for this run.");
   try {
-    const live = deps.current(target);
+    let live = deps.current(target);
     if (!live) return stop(3, "No current invitation. Ask a maintainer.");
-    const { facts, action, actor } = live;
+    const { actor } = live;
     if (release) {
-      if (action !== "START" || live.kind === "native") return stop(3, "Check ownership, assignments and linked work in GitHub.");
+      if (live.action !== "START" || live.kind === "native") return stop(3, "Check ownership, assignments and linked work in GitHub.");
       deps.post(target, "release");
       const after = deps.current(target);
       return after && after.facts.holder_id !== actor.id && ["available", "ask"].includes(after.facts.state)
         ? stop(0, "Released. Local files preserved.") : stop(5, "Release pending. Check the issue before retrying.");
     }
-    if (action === "ASK" && facts.state === "available") {
+    if (live.action === "ASK" && live.facts.state === "available") {
       deps.post(target, "claim");
-      return stop(5, "Claim requested. Check ownership with docket inspect before starting.");
+      if (opts.wait !== false) {
+        opts.progress?.("Claim requested. Waiting for confirmation from GitHub.");
+        for (const delay of [3000, 5000, 8000, 12000, 15000, 17000]) {
+          await deps.wait(delay);
+          const fresh = deps.current(target);
+          if (!fresh || fresh.actor.id !== actor.id || fresh.digest !== live.digest ||
+              fresh.facts.repository_id !== live.facts.repository_id || fresh.facts.revision !== live.facts.revision) {
+            return stop(5, "Account or invitation changed. Inspect the issue before starting.");
+          }
+          live = fresh;
+          if (live.facts.state !== "available") break;
+        }
+      }
+      if (live.facts.state === "available") return stop(5, "Claim pending. Check docket inspect before retrying.");
     }
+    const { facts, action } = live;
     if (action === "RESUME") return stop(6, `Continue the existing PR at https://github.com/${target.repository}/pull/${facts.primary_pr}. Read current feedback before editing.`);
     if (action !== "START") return stop(action === "STOP" ? 5 : 3, markdownBrief(facts, action));
+    opts.progress?.("Ownership confirmed. Preparing your workspace.");
     const { worktreePath } = deps.prepareIssueWorktree({
       ...target, defaultBranch: live.branch, contributorLogin: actor.login, skipForkEnsure: true,
     });
