@@ -4,7 +4,7 @@ import { z } from "zod";
 import { compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
 import { runAllGates } from "../gate/runner.js";
-import { remember } from "../git/workspace.js";
+import { recordVerification, remember, type Context } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
 import { parseIssueUrl } from "./lease.js";
 import { primary, resumeWorkspace, reviewContext } from "./resume.js";
@@ -47,7 +47,7 @@ function base(cwd: string, branch: string) {
     { cwd, encoding: "utf8", stdio: "pipe" }).trim();
 }
 
-const defaults = { wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
+const defaults = { recordVerification, wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
 type Options = { resume?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
@@ -104,20 +104,22 @@ export async function executeWork(input: string, release: boolean, opts: Options
     if (pr) worktreePath = resumeWorkspace(worktreePath, target.repository, pr, live);
     const feedback = pr ? reviewContext(target.repository, pr) : "";
     const baseRef = deps.base(worktreePath, live.branch);
-    deps.remember(worktreePath, { issue: target.repository + "#" + target.issueNumber, base: baseRef, pr,
-      actor: actor.id, repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent });
+    const work: Context = { issue: target.repository + "#" + target.issueNumber, base: baseRef, pr,
+      actor: actor.id, repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent };
+    deps.remember(worktreePath, work);
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
     const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
     if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
-    return assist(target, live, worktreePath, baseRef, message, agent, maxTurns, deps, pr);
+    return assist(target, live, worktreePath, work, message, agent, maxTurns, deps);
   } catch {
     if (opts.resume) return stop(5, "Could not confirm the PR or a matching workspace. Local files preserved. Check git status, the PR author and the latest commit on GitHub before retrying.");
     return stop(5, "Could not confirm GitHub or workspace state. Inspect local files and retry.");
   }
 }
 
-function assist(target: Target, live: Live, cwd: string, baseRef: string, message: string,
-  agent: SupportedAgent, maxTurns: number, deps: WorkServices, pr?: ReturnType<typeof primary>) {
+function assist(target: Target, live: Live, cwd: string, work: Context, message: string,
+  agent: SupportedAgent, maxTurns: number, deps: WorkServices) {
+  const { base: baseRef, pr } = work;
   let feedback;
   for (let attempt = 0; attempt < 2; attempt++) {
     const fresh = deps.current(target);
@@ -138,9 +140,23 @@ function assist(target: Target, live: Live, cwd: string, baseRef: string, messag
     }
     const report = deps.runAllGates({ baseRef, trustBaseConfig: true, trustProject: true,
       cwd, revision: live.facts.revision });
-    if (report.passed || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
-      return { code: report.passed ? 0 : 4, message: message + "\nReview the local diff before submission.",
-        agent: result, report };
+    const observation = result.report.observations.map(line => line.trim()).filter(Boolean).join(" ");
+    if (observation) {
+      const checks = report.command_results.filter(check => check.exit_code === 0).length;
+      const lines = [
+        "Agent observation — " + observation,
+        ...result.report.limitations.map(text => "Limitation: " + text),
+        checks ? "Local verification commands passed: " + checks : "No local verification commands ran.",
+      ];
+      report.evidence = lines.map(line => line.replace(/\s+/g, " ").replace(/[\\`*_{}[\]()<>!#|~@]/g, "\\$&")).join("\n\n");
+    }
+    const verified = deps.recordVerification(cwd, work, live.scope, report, true);
+    if (verified.passed || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
+      const next = !verified.passed ? "Resolve the verification failures before continuing."
+        : !verified.evidence ? "Add an observation with docket verify --evidence."
+        : pr ? "Review the evidence and update the existing PR." : "Review the diff and confirm the evidence with docket submit.";
+      return { code: verified.passed ? 0 : 4, message: message + "\n" + next,
+        agent: result, report: verified, worktreePath: cwd };
     }
     feedback = report.violations.map((v) => v.rule).join(", ");
   }

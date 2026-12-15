@@ -330,3 +330,17 @@ it("reviews a draft without publishing on quit, EOF or arbitrary input", async (
     }
   }
 });
+
+it("requires a separate evidence decision before pushing an agent draft", async () => {
+  const draft = { repository: "owner/repo", actor: "lee", branch: "patch", base: "main",
+    title: "Respect retry limits", body: "Waited five seconds", commit: "a".repeat(40) };
+  for (const [keys, allowed] of [["s\n", false], ["e\nq\n", false], ["e\ns\n", true]] as const) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const preview = { draft, patch: "+delay", summary: "2 files", evidenceDraft: "Waited five seconds" };
+    const result = reviewSubmission(preview, { input, output });
+    input.end(keys);
+    assert.equal(await result, allowed);
+    assert.match(output.read().toString(), /Waited five seconds/);
+  }
+});
