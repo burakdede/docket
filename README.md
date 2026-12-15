@@ -105,6 +105,6 @@ docket inspect burakdede/docket#41
 
 [Replay the recording](./docs/invitation.cast) · [Understand the decision](./docs/invitations.md#agent-handoff)
 
-**v0.0.1 preview** · Separate-account forks and live Claude Code support still need [verification](./docs/release.md).
+**v0.0.1 preview** · [Codex and Claude Code](./docs/agents.md) both passed a live editing test. The [separate-account fork test](./docs/release.md#two-account-drill) remains open.
 
 [Maintainer guide](./docs/maintainers.md) · [Contributor guide](./docs/contributors.md) · [Local checks](./docs/configuration.md) · [Removal](./docs/rollback.md) · [Pilot](./docs/pilot.md) · [Development](./CONTRIBUTING.md) · [MIT license](./LICENSE)

@@ -20,6 +20,10 @@ Request changes and push a revision. Verify the same review card follows the hea
 | Client | Evidence for 0.0.1 |
 | --- | --- |
 | Codex CLI 0.177.4 | One isolated edit returned a valid structured answer. The independent regression failed before the edit and passed afterward. |
-| Claude Code 2.1.347 | Both skills installed. Local fixtures exercised grab and resume. The restricted live client exited with status 1 before editing. Live compatibility remains unverified. |
+| Claude Code 2.1.347 | A restricted Haiku run with Read and Edit fixed the same arithmetic fixture and returned a valid report. The independent test failed before and passed after. |
+
+Both clients use the same report fields. Claude Code requires a compatible JSON Schema dialect, so Docket sends Draft 7. The Claude fixture allowed edits in a disposable directory. Docket leaves permission choices to the client.
+
+We verified installation of both skills for each client. Automated `grab` and `resume` tests use simulated client processes with real Git worktrees. The live tests covered isolated edits.
 
 Use the [manual path](./contributors.md) when a client cannot finish. A successful process or a model report alone cannot verify a patch.
