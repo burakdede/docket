@@ -114,10 +114,10 @@ function managedMirror(path: string): string | undefined {
   const mirror = realpathSync(workspaceGit(path, "rev-parse", "--path-format=absolute", "--git-common-dir"));
   if (dirname(dirname(mirror)) !== realpathSync(mirrors)) return;
   const branch = workspaceGit(path, "branch", "--show-current");
-  const match = /^docket\/issue-(\d+)$/.exec(branch);
+  const match = /^docket\/issue-(\d+)(-pr-\d+)?$/.exec(branch);
   if (!match) return;
   const expected = getWorktreePath(basename(dirname(mirror)), basename(mirror, ".git"), Number(match[1]));
-  if (path === expected) return mirror;
+  if (path === expected + (match[2] ?? "")) return mirror;
 }
 
 function removableMirror(path: string): string | undefined {

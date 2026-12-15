@@ -86,7 +86,7 @@ it("stops on label collisions and unconfirmed writes", () => {
 });
 
 it("reuses the review thread and separates reports, provider checks and human decisions", () => {
-  const snapshot = inspect([open]);
+  const snapshot = inspect([{ ...open, body: "/docket open\nAccept: Wait five seconds" }]);
   snapshot.facts.state = "bound";
   snapshot.facts.primary_pr = 87;
   const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
@@ -114,6 +114,7 @@ it("reuses the review thread and separates reports, provider checks and human de
   project();
   assert.equal(updates[0]?.status, "author");
   assert.match(updates[0]!.body, /1 file at/);
+  assert.match(updates[0]!.body, /Wait five seconds/);
   assert.match(updates[0]!.body, /CI not evaluated/);
   data.draft = false;
   data.body = "## Evidence\nCount 0 to 2 @team";
@@ -240,4 +241,23 @@ it("converges after a thousand deliveries across a hundred issue queues", () => 
     assert.equal(entry.count(), 1);
     assert.equal(findCard(entry.comments, index + 1)?.data.holder_id, index + 100);
   }
+});
+
+it("shows a self-service path and the outcomes the contributor must demonstrate", () => {
+  const snapshot = inspect([{ ...open, body: [
+    "/docket open self", "Goal: Respect Retry-After on HTTP 429", "Accept: Wait 5s",
+    "Accept: Fall back on malformed input", "Exclude: API changes", "Review: Check limits",
+    "Evidence: Use a fake clock to show zero retries at 4s and one at 5s",
+  ].join("\n") }]);
+  projectIssue(snapshot, (_, status, body) => {
+    assert.equal(status, "available");
+    assert.match(body, /Available for contribution/);
+    assert.match(body, /- Wait 5s/);
+    assert.match(body, /- Fall back on malformed input/);
+    assert.match(body, /Exclude: API changes/);
+    assert.match(body, /zero retries at 4s/);
+    assert.match(body, /Review: Check limits/);
+    assert.match(body, /docket grab acme\/project#42/);
+    assert.match(body, /72 hours/);
+  });
 });

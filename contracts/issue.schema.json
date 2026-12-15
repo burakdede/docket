@@ -91,7 +91,22 @@
         "maximum": 9007199254740991
       }
     },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "goal": {
+      "type": "string"
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review": {
       "type": "string"
     },
     "exclude": {

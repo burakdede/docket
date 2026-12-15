@@ -13,7 +13,10 @@ let result;
 if (args.includes("user")) result = actor;
 else if (query) {
   const number = query.includes("closedByPullRequestsReferences") ? 87 : 42;
-  const nodes = !state.linked || query.includes("DISCONNECTED_EVENT") ? [] :
+  const nodes = query.includes("reviewThreads") ? [true, false].map(isResolved => ({
+    isResolved, path: isResolved ? "resolved.ts" : "count.ts",
+    comments: { nodes: [{ body: "Show the count", url: "https://github.com/acme/project/pull/87" }] },
+  })) : !state.linked || query.includes("DISCONNECTED_EVENT") ? [] :
     [{ number, repository: { nameWithOwner: "acme/project" } }];
   result = { data: { repository: { target: { page: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } } } };
 } else if (method === "GET") {
@@ -27,10 +30,10 @@ else if (query) {
     "/issues/42/events": [{ event: "assigned", created_at: "2026-01-02T00:00:00Z", assignee: actor }],
     "/issues/87": { pull_request: {} },
     "/pulls/87": { id: 300, number: 87, user: actor, state: "open", merged: false, created_at: date,
-      draft: state.draft, base: { ref: "main" }, head: { sha: "a".repeat(40) }, body: state.body, changed_files: 1 },
+      draft: state.draft, base: { ref: "main" }, head: { sha: state.head ?? "a".repeat(40), ref: "fix-count", repo: { full_name: "lee/project" } }, body: state.body, changed_files: 1 },
     "/pulls/87/files": [{ filename: "count.ts", status: "added" }],
-    "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED",
-      submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: null }] : [],
+    "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED", body: "Include ignored files",
+      submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: state.head ? state.base : null }] : [],
     "/labels": state.labels,
     "/issues/42/comments": state.issue,
     "/issues/87/comments": state.pr,

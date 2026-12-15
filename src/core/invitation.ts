@@ -59,14 +59,16 @@ export function buildBrief(
   const scope = command.scope;
   if (scope && !Object.hasOwn(policy.scopes, scope)) throw new Error("Unknown scope");
   const fields = new Map<string, string>();
+  const acceptance: string[] = [];
   const exclude: string[] = [];
   for (const line of command.fields) {
     if (!line.trim()) continue;
-    const match = /^(Goal|Exclude|Evidence|Review):\s*(.+)$/.exec(line);
+    const match = /^(Goal|Accept|Exclude|Evidence|Review):\s*(.+)$/.exec(line);
     if (!match || !match[2]!.trim()) throw new Error("Expected a nonempty brief field");
     const key = match[1]!;
     if (fields.has(key)) throw new Error(`Duplicate ${key}`);
-    if (key === "Exclude") exclude.push(match[2]!.trim());
+    if (key === "Accept") acceptance.push(match[2]!.trim());
+    else if (key === "Exclude") exclude.push(match[2]!.trim());
     else fields.set(key, match[2]!.trim());
   }
 
@@ -77,6 +79,7 @@ export function buildBrief(
     scope,
     source: goal ? "comment" : "issue",
     goal: goal ?? `${issue.title}\n\n${issue.body}`,
+    ...(acceptance.length && { acceptance }),
     exclude,
     evidence: fields.get("Evidence") ?? "Show the behavior before and after the change.",
     review: fields.get("Review") ?? null,

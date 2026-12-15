@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { createProgram, confirmDiff, detectEcosystem, initRepository } from "../../src/cli.js";
+import { createProgram, confirmDiff, reviewSubmission, detectEcosystem, initRepository } from "../../src/cli.js";
 import { GateConfigSchema } from "../../src/gate/schema.js";
 import { generateCompletionScript } from "../../src/ui/completion.js";
 
@@ -216,7 +216,7 @@ describe("CLI core commands", () => {
 
   it("exposes expected commands on commander program and executes in-process actions", async () => {
     const names = createProgram().commands.map((c) => c.name());
-    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "release", "submit", "inspect", "list"]);
+    assert.deepEqual(names, ["preview", "doctor", "init", "verify", "clean", "completion", "grab", "resume", "release", "submit", "inspect", "list"]);
 
     const dir = mkdtempSync(join(tmpdir(), "docket-inproc-"));
     const prevCwd = process.cwd();
@@ -240,7 +240,11 @@ describe("CLI core commands", () => {
 
       process.chdir(dir);
       await createProgram().parseAsync(["node", "docket", "init", "--local"]);
-      assert.ok(existsSync(join(dir, ".specify/gates.yml")));
+      const gates = join(dir, ".specify/gates.yml");
+      assert.ok(existsSync(gates));
+      const original = readFileSync(gates, "utf8");
+      await createProgram().parseAsync(["node", "docket", "init", "--dry-run"]);
+      assert.equal(readFileSync(gates, "utf8"), original);
 
       writeFileSync(join(dir, "src/x.ts"), "export const x = 1;\n", "utf8");
       execFileSync("git", ["add", "."], { cwd: dir, stdio: "pipe" });
@@ -306,4 +310,23 @@ describe("CLI core commands", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+it("reviews a draft without publishing on quit, EOF or arbitrary input", async () => {
+  const draft = { repository: "owner/repo", actor: "lee", branch: "patch", base: "main",
+    title: "Respect retry limits", body: "Waited five seconds", commit: "a".repeat(40) };
+  for (const [keys, expected] of [["d\np\ns\n", true], ["x\nq\n", false], ["", false], ["\n", false]] as const) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const decision = reviewSubmission({ draft, patch: "+delay\x1b[2J", summary: "2 files" }, { input, output });
+    input.end(keys);
+    assert.equal(await decision, expected);
+    const screen = output.read().toString();
+    assert.match(screen, /2 files/);
+    if (expected) {
+      assert.match(screen, /\+delay/);
+      assert.match(screen, /Waited five seconds/);
+      assert.doesNotMatch(screen, /\x1b/);
+    }
+  }
 });

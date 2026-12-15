@@ -5,11 +5,13 @@ Put the command on the first line of a new issue comment. Edits and quoted comma
 ```text
 /docket open
 Goal: Include new and modified files in verification.
+Accept: Include untracked source files.
+Accept: Exclude ignored files.
 Exclude: Changing the Git index.
 Evidence: Show file counts and compare the index before and after.
 ```
 
-Omit the fields to reuse the issue title and body. An empty issue needs a goal. Repeat `Exclude:` for multiple constraints. Add `Review:` for a specific question. An explicit goal makes the comment the source of the brief.
+Omit the fields to reuse the issue title and body. An empty issue needs a goal. Repeat `Accept:` for each testable outcome. Changing a criterion revises the brief. Repeat `Exclude:` for multiple constraints. Add `Review:` for a specific question. An explicit goal makes the comment the source of the brief.
 
 Selection is the default. Use `/docket open self` for self-service work. A claim lasts 72 hours and each contributor may hold one per repository. A request alone grants no permission.
 

@@ -1,3 +1,4 @@
+import { primary } from "../github/resume.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
@@ -13,7 +14,9 @@ import { file, git, receipt, sha, workspace, type Context } from "./workspace.js
 export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject?: boolean; evidence?: string },
   resolve = current) {
   const live = resolve(coordinates(work.issue));
-  if (!matches(work, live)) throw new Error("Refresh ownership and the brief with docket grab.");
+  if (!matches(work, live) || (work.pr && primary(coordinates(work.issue).repository, live).head !== work.pr.head)) {
+    throw new Error("Refresh ownership and the brief with docket " + (work.pr ? "resume." : "grab."));
+  }
   const report = runAllGates({ cwd, baseRef: work.base, revision: work.revision,
     trustBaseConfig: true, trustProject: opts.trustProject, evidence: opts.evidence });
   const result = inspectScope(report.paths.map((filename) => ({ filename, status: "changed" })),
@@ -26,12 +29,13 @@ export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject
   writeFileSync(path, JSON.stringify(report.passed ? {
     ...work, commit: report.candidate_commit, tree: report.candidate_tree, head: report.head_sha,
     evidence: opts.evidence ?? "", policy: report.policy_digest,
+    commands: report.command_results.map(result => result.command),
   } : null), { mode: 0o600 });
   return { ...report, scope: result, contract_hash: work.digest };
 }
 
 function matches(work: Context, live?: Live): live is Live {
-  return live?.action === "START" && live.actor.id === work.actor && live.digest === work.digest &&
+  return !!live && (work.pr ? live.action === "RESUME" && live.facts.primary_pr === work.pr.number : live.action === "START") && live.actor.id === work.actor && live.digest === work.digest &&
     live.facts.repository_id === work.repo && live.facts.revision === work.revision;
 }
 
@@ -54,11 +58,18 @@ export interface Draft {
   title: string;
 }
 
+export interface SubmissionPreview {
+  draft: Draft;
+  patch: string;
+  summary: string;
+}
+
 export async function submit(cwd: string, opts: { template?: string; title?: string },
-  confirm: (preview: { draft: Draft; patch: string }) => Promise<boolean>,
+  confirm: (preview: SubmissionPreview) => Promise<boolean>,
   services = { current, api, publish }) {
   const work = workspace(cwd);
   if (!work) throw new Error("Run submit inside a Docket workspace.");
+  if (work.pr) throw new Error("Update the existing PR after reviewing the diff.");
   const path = file(cwd, "verified");
   const record = existsSync(path) && receipt.safeParse(JSON.parse(readFileSync(path, "utf8")));
   if (!record || !record.success) throw new Error("Run docket verify with evidence first.");
@@ -90,7 +101,18 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
   };
   const patch = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--binary", saved.base + "..." + saved.commit);
   if (!patch) throw new Error("No changes to submit.");
-  if (!await confirm({ draft, patch })) return;
+  const stat = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--stat", saved.base + "..." + saved.commit);
+  const summary = [
+    `${work.issue} · ${title}`,
+    `Draft from ${draft.actor}:${draft.branch} into ${draft.repository}:${draft.base}`,
+    stat,
+    `Ownership confirmed · revision ${saved.revision} unchanged`,
+    live.scope ? "Paths within configured scope" : "No path scope configured",
+    ...(saved.commands.length ? saved.commands.map(cmd => "Passed locally · " + cmd) : ["No local commands ran"]),
+    "Evidence supplied · Review the observation before submitting.",
+    saved.agent ? "Assisted by " + saved.agent : "",
+  ].filter(Boolean).join("\n");
+  if (!await confirm({ draft, patch, summary })) return;
   const latest = refresh();
   if (latest.branch !== draft.base || latest.actor.login !== draft.actor) throw new Error("Publication target changed.");
   return services.publish(cwd, draft);

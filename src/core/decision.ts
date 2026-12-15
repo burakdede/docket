@@ -15,7 +15,10 @@ export const issueSchema = z.strictObject({
   expires_at: z.iso.datetime().nullable(),
   primary_pr: id.nullable(),
   related_prs: z.array(id),
+  labels: z.array(z.string()).optional(),
   goal: z.string(),
+  acceptance: z.array(z.string()).optional(),
+  review: z.string().optional(),
   exclude: z.array(z.string()),
   evidence: z.string(),
   scope: z.string().nullable(),
@@ -28,6 +31,7 @@ export type NextAction = "ASK" | "OTHER" | "START" | "RESUME" | "STOP";
 
 export function describeIssue(input: {
   repositoryId: number;
+  labels?: string[] | undefined;
   number: number;
   revision: number;
   brief: ReturnType<typeof buildBrief>;
@@ -49,7 +53,10 @@ export function describeIssue(input: {
     expires_at: grant?.expires == null ? null : new Date(grant.expires).toISOString(),
     primary_pr: pulls.find((pr) => pr.id === binding?.id)?.number ?? null,
     related_prs: pulls.filter((pr) => pr.state === "open" && pr.id !== binding?.id).map((pr) => pr.number),
+    ...(input.labels && { labels: input.labels }),
     goal: brief.goal,
+    ...(brief.acceptance && { acceptance: brief.acceptance }),
+    ...(brief.review && { review: brief.review }),
     exclude: brief.exclude,
     evidence: brief.evidence,
     scope: brief.scope,
@@ -87,8 +94,10 @@ export function markdownBrief(issue: Issue, action?: NextAction) {
     issue.primary_pr && `Primary PR: #${issue.primary_pr}`,
     issue.related_prs.length && `Related PRs: ${issue.related_prs.map((pr) => "#"+pr).join(", ")}`,
     `Goal: ${issue.goal}`,
+    issue.acceptance && "**Acceptance criteria**\n" + issue.acceptance.map((line) => "- " + line).join("\n"),
     ...issue.exclude.map((line) => `Exclude: ${line}`),
     `Evidence: ${issue.evidence}`,
+    issue.review && `Review: ${issue.review}`,
     issue.scope && `Scope: ${issue.scope}`,
     action && `**${action}** · ${instructions[action]}`,
     `${issue.reason} · Checked ${issue.observed_at}`,

@@ -84,11 +84,17 @@ export function projectIssue(snapshot: Snapshot, publish: ReturnType<typeof publ
   }
   const status = facts.state === "retired" ? null : facts.state === "changed" ? "attention"
     : facts.state === "bound" ? "owned" : facts.state;
-  const action = facts.state === "available" ? "Reply with `/docket claim` and wait for confirmation."
+  const title = {
+    available: "Available for contribution", ask: "Propose an approach", owned: "Work in progress",
+    bound: "Pull request linked", changed: "Brief changed", attention: "Maintainer input needed",
+    paused: "Invitation paused", retired: "Invitation closed",
+  }[facts.state];
+  const action = facts.state === "available"
+    ? `Comment \`/docket claim\` and wait for confirmation, or run \`docket grab ${snapshot.repository}#${facts.issue}\`. Claims last ${snapshot.claimHours} hours.`
     : facts.state === "ask" ? "Propose an approach and wait for assignment." : "";
   const prefix = marker(data);
   const render = (time: string) => [
-    prefix, markdownBrief({ ...facts, observed_at: time }), action,
+    prefix, `### ${title}`, markdownBrief({ ...facts, observed_at: time }), action,
     "Stop if the brief changes. Report checks, observations and remaining uncertainty.",
   ].filter(Boolean).join("\n\n").replaceAll("@", "@\u200b");
   const oldTime = previous?.comment.body.match(/Checked ([\dT:.Z-]+)/)?.[1];

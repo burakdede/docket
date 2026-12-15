@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { z } from "zod";
 export const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const context = z.object({
+  pr: z.object({ number: z.int().positive(), head: sha, branch: z.string() }).optional(),
   issue: z.string(), base: sha, actor: z.int().positive(), repo: z.int().positive(),
   revision: z.int().positive(), digest: z.string(), agent: z.enum(["codex", "claude"]).optional(),
 });
 export type Context = z.infer<typeof context>;
 export const receipt = context.extend({
   tree: sha, commit: sha, head: sha, evidence: z.string(), policy: z.string(),
+  commands: z.array(z.string()).default([]),
 });
 
 export function git(cwd: string, ...args: string[]) {

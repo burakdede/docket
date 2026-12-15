@@ -37,9 +37,21 @@ Exit 4 means a policy or command failed. Exit 6 means commands await approval. W
 
 ## `docket grab`
 
-Run `docket grab owner/repo#42` to check ownership. An available invitation receives a claim request. Wait for confirmation and check `docket inspect owner/repo#42`. An assigned issue opens a local workspace. If a PR already exists, continue there.
+Run `docket grab owner/repo#42` to check ownership. For available work, Docket requests a claim once and checks GitHub up to six times over a minute, plus network time. It prepares the workspace as soon as ownership is confirmed. An existing assignment skips the wait. If a PR already exists, continue there.
+
+Use `--no-wait` to return immediately after requesting the claim. If exit 5 reports a pending claim, check `docket inspect owner/repo#42`. Wait for `START` before running grab again.
 
 Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. Allow one correction after a failed verification command. Review the patch yourself. Grab never pushes a branch or opens a PR.
+
+## `docket resume`
+
+Run `docket resume owner/repo#42` when you own the issue and wrote its primary PR from your fork. Docket shows the current brief, review history, the latest reply in each open thread and a comparison link if the reviewed commit differs. Open the printed workspace. It starts at the exact PR commit and leaves your original checkout and staging area intact.
+
+To use a local agent after reviewing the project, run `docket resume owner/repo#42 --agent codex --trust-project`. Substitute `claude` for Claude Code. If the PR or local files differ, Docket stops. Check `git status` and compare your commits with the PR before continuing manually. Save any local work.
+
+Run `docket verify` with updated evidence. Review and commit the changes yourself. Push to the **existing fork branch** shown by resume, update the PR evidence and request another review. The local branch name differs from the remote branch. For example, for `fork/fix-count`, run `git push fork HEAD:refs/heads/fix-count`. Docket blocks `submit` here to avoid a second PR.
+
+The GitHub comment `/docket resume` has a different purpose. A maintainer uses it to reopen a paused invitation.
 
 ## `docket release`
 
@@ -75,7 +87,7 @@ docket inspect owner/repo#42 --json
 docket inspect owner/repo#42 --format markdown
 ```
 
-List reads issues with Docket status labels. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --json` for agent discovery. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
 
 ## Local agent results
 
@@ -85,4 +97,4 @@ Docket checks client capabilities before sending a task. Codex uses a workspace-
 
 In a workspace prepared with grab, run `docket verify --evidence "Observed 0 files before and 2 after"`. Add `--trust-project` for approved local commands. Verify again after any edit.
 
-Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` asks before pushing the verified commit to a separate fork and opening a draft. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.
+Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` shows the file summary, local commands that passed, scope and disclosure. Press **D** for the diff, **P** for the PR body, or **Q** to leave without publishing. Only **S** approves pushing the verified commit to a separate fork and opening a draft. Docket rechecks the candidate and ownership before pushing. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.

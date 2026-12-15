@@ -156,3 +156,22 @@ it("retains the sponsor when a provider replaces them and rejects unrelated bot 
   sponsor = false;
   assert.equal(inspect().facts.state, "attention");
 });
+
+it("shows real project labels and the invitation mode without guessing a task type", async (t) => {
+  const output = t.mock.method(console, "log", () => {});
+  const program = new Command();
+  const read = (path: string) => {
+    if (path.endsWith("issues/42")) return { title: "Retry", body: "Wait after 429", state: "open",
+      assignees: [], labels: [{ name: "bug" }, { name: "docket:available" }] };
+    if (path.includes("comments?")) return [comment(1, "/docket open self")];
+    return request(path);
+  };
+  registerReads(program, () => githubReader(repo, read, { ...links, relatedPulls: () => [] }));
+  const run = (...args: string[]) => program.parseAsync(["node", "docket", "list", repo, ...args]);
+  await run("--state", "available");
+  assert.match(output.mock.calls.flatMap(call => call.arguments).join("\n"), /#42  Retry\n +bug · Self-service/);
+  await run("--state", "available", "--json");
+  assert.deepEqual(JSON.parse(output.mock.calls.at(-1)!.arguments[0]).issues[0].labels, ["bug"]);
+  await run("--state", "owned");
+  assert.match(output.mock.calls.at(-1)!.arguments[0], /No matching invitations/);
+});

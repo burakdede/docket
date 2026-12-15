@@ -7,6 +7,8 @@ const item = z.object({ number, repository: z.object({ nameWithOwner: repo }) })
 const pageInfo = z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() });
 const fields = "number repository { nameWithOwner }";
 const connections = {
+  threads: `reviewThreads(first:100, after:$cursor) {
+    nodes { isResolved path comments(last:1) { nodes { body url } } }`,
   closing: `closingIssuesReferences(first:100, after:$cursor) { nodes { ${fields} }`,
   previous: `timelineItems(first:100, after:$cursor, itemTypes:[DISCONNECTED_EVENT]) {
     nodes { ... on DisconnectedEvent { subject { ... on Issue { ${fields} } } source { ... on Issue { ${fields} } } } }`,
@@ -62,6 +64,13 @@ export function relationships(repository: string, read = graphql) {
   }
 
   return {
+    openThreads(pr: number) {
+      const thread = z.object({
+        isResolved: z.boolean(), path: z.string(),
+        comments: z.object({ nodes: z.array(z.object({ body: z.string(), url: z.url() })) }),
+      });
+      return z.array(thread).parse(pages("threads", pr)).filter(item => !item.isResolved);
+    },
     managedIssues: () => local(pages("managed")),
     relatedPulls: (issue: number) => local(pages("related", issue)),
     closingIssues: (pr: number) => z.array(item).parse(pages("closing", pr)),

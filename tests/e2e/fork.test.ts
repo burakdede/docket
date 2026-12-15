@@ -2,10 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createProgram } from "../../src/cli.js";
+import { executeWork } from "../../src/github/work.js";
 import { it } from "node:test";
 import assert from "node:assert/strict";
 
-it("checks ownership, prepares a real mirror and previews a fork draft without publishing", () => {
+it("checks ownership, prepares a real mirror and previews a fork draft without publishing", async () => {
   const root = mkdtempSync(join(tmpdir(), "docket-fork-"));
   const file = join(root, "github.json");
   const actor = { login: "sam", type: "User", id: 1 };
@@ -22,6 +24,26 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.equal(result.status, expected, result.stderr + result.stdout);
     return JSON.parse(result.stdout);
   };
+  async function local(cwd: string, expected: number, ...args: string[]) {
+    const before = process.cwd();
+    const code = process.exitCode;
+    const log = console.log;
+    const lines: string[] = [];
+    try {
+      process.chdir(cwd);
+      console.log = line => lines.push(line);
+      process.exitCode = 0;
+      await createProgram(true).parseAsync(["node", "docket", ...args, "--json"]);
+      assert.equal(process.exitCode, expected, lines.join("\n"));
+      return JSON.parse(lines.join("\n"));
+    } finally {
+      console.log = log;
+      process.exitCode = code;
+      process.chdir(before);
+    }
+  }
+  const previous = process.env;
+  process.env = { ...env };
   try {
     git("init", "-b", "main", "project");
     writeFileSync(join(root, "project/test.txt"), "base");
@@ -42,15 +64,44 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     const report = run(worktreePath, 0, "verify", "--evidence", "File count 0 to 1");
     assert.equal(report.files_changed, 1);
     const preview = run(worktreePath, 6, "submit");
+    assert.deepEqual(await local(worktreePath, 6, "submit"), preview);
     assert.equal(preview.draft.commit, report.candidate_commit);
+    assert.match(preview.summary, /new.txt/);
+    assert.match(preview.summary, /No local commands ran/);
+    assert.match(preview.summary, /No path scope configured/);
     assert.match(preview.draft.body, /Fixes #42/);
     assert.match(preview.patch, /new file/);
+    git("-C", worktreePath, "push", "origin", report.candidate_commit + ":refs/pull/87/head");
+    Object.assign(state, { head: report.candidate_commit, requested: true });
     state.linked = true;
     writeFileSync(file, JSON.stringify(state));
     assert.equal(run(worktreePath, 0, "inspect", issue).action, "RESUME");
     assert.equal(run(worktreePath, 5, "submit").draft, undefined);
+    writeFileSync(changed, "more local work");
+    assert.match(run(root, 5, "resume", issue).message, /preserved/);
+    assert.equal(readFileSync(changed, "utf8"), "more local work");
+    writeFileSync(changed, "new file");
+    const resumed = await executeWork(issue, false, { resume: true });
+    assert.equal(resumed.code, 0, resumed.message);
+    assert.ok("worktreePath" in resumed && resumed.worktreePath);
+    assert.match(resumed.message, /Include ignored files/);
+    assert.match(resumed.message, /count.ts/);
+    assert.doesNotMatch(resumed.message, /resolved.ts/);
+    assert.match(resumed.message, /Changes since review/);
+    Object.assign(state, { head: state.base });
+    writeFileSync(file, JSON.stringify(state));
+    assert.match(run(root, 5, "resume", issue).message, /preserved/);
+    Object.assign(state, { head: report.candidate_commit });
+    writeFileSync(file, JSON.stringify(state));
+    assert.equal(git("-C", resumed.worktreePath, "rev-parse", "HEAD"), report.candidate_commit);
+    assert.equal(run(root, 0, "resume", issue).worktreePath, resumed.worktreePath);
+    assert.equal((await local(resumed.worktreePath, 0, "verify")).files_changed, 1);
+    assert.equal(run(resumed.worktreePath, 5, "submit").draft, undefined);
+    writeFileSync(join(resumed.worktreePath, "test.txt"), "pending edits");
+    assert.match(run(root, 5, "resume", issue).message, /preserved/);
     assert.equal(readFileSync(changed, "utf8"), "new file");
   } finally {
+    process.env = previous;
     rmSync(root, { recursive: true, force: true });
   }
 });
