@@ -35,9 +35,12 @@ The sample measures assignment notices and overlap. It cannot tell us who used A
 
 Start with one fix you have time to review. Your repository runs its own [GitHub Action](./docs/adr/0002-github-native.md). Keep your existing CI, templates, and merge rules. You need no server or Docket account.
 
-**1. Install the workflows.** [Install the preview CLI](./docs/maintainers.md#install). From the root of your public repository, run the following commands, then review and merge the two generated workflows.
+**1. Install once.** Copy [docket_signal.yml](./.github/workflows/docket_signal.yml) and [docket.yml](./.github/workflows/docket.yml) into `.github/workflows/` in your public repository. Keep both names, review the [permissions](./docs/maintainers.md#enable-docket-in-your-project), then merge.
+
+Prefer the [CLI](./docs/maintainers.md#install)? Preview recent PRs without changing anything, then generate the same files from your repository root.
 
 ```sh
+docket preview owner/repo
 docket init --dry-run
 docket init
 ```
@@ -57,11 +60,11 @@ Exclude: Changing current counts or adding API calls
 Evidence: Show both timelines and the regression test
 ```
 
-Docket adds `docket:available`. The first confirmed claimant gets 72 hours by default to open a linked PR. To choose the contributor yourself, use `/docket open` and assign them in GitHub.
+Docket adds `docket:available`. The first confirmed claimant gets 72 hours by default to open a linked PR. To choose the contributor yourself, use `/docket open` and assign them in GitHub. For a more detailed brief, add one [`Accept:` line per outcome](./docs/invitations.md) and a `Review:` question.
 
 **3. Review the result.** A passing test should distinguish [two sequential attempts](./docs/pr_sample.md#missing-assignment) from [two overlapping PRs](./docs/pr_sample.md#parallel-work), even after all four close. Check that the existing count of currently open conflicts stays at zero in both fixtures.
 
-Filter PRs by `docket:review`. [This review card from a separate demo](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) shows how Docket separates author observations from configured checks.
+Search GitHub for `is:pr is:open label:"docket:review"`. [This review card from a separate demo](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) shows how Docket separates author observations from configured checks.
 
 <details>
 <summary><strong>Who acts next? Read the PR labels</strong></summary>
@@ -113,6 +116,10 @@ If the goal changes, post a revised `/docket open` comment. The current owner co
 In your existing coding session, use the [contributor skill](./skills/docket/SKILL.md) or paste this request with the repository URL.
 
 > Find up to three available Docket issues with clear boundaries and a test I can run. Explain which one you recommend. Wait for me to choose before claiming anything.
+
+Once you choose, ask your agent to take the next step.
+
+> Check ownership, claim the issue if available, and wait for confirmation. Reproduce the failure, fix it, and show me the diff, test results, and draft PR. Leave publication to me.
 
 You can also work entirely in GitHub. Both the CLI and the skills are optional.
 
@@ -169,7 +176,7 @@ After both PRs close:
 
 Include the failing test before the fix, the passing run afterward, and the JSON for both cases. If a check fails, say so.
 
-After feedback, update the same PR and explain what changed. If the owner or scope changes, confirm the new brief before continuing.
+**4. Address feedback on the same PR.** Ask your agent to read the open threads and explain what changed since review. With the CLI, [`docket resume owner/repo#42`](./docs/commands.md#docket-resume) prepares the PR commit and feedback. Review the changes, push to your existing branch, then request another review. If the owner or scope changes, confirm the new brief before continuing.
 
 ## Try the CLI on a live issue
 
