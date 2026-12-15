@@ -43,14 +43,16 @@ Approve one issue. Wait for confirmed ownership before editing. Ask the agent to
 
 ## Start a client from the terminal
 
-The optional [CLI](./commands.md) launches a new process. Run `docket doctor` to check installed capabilities. Review the repository first. Each invocation needs explicit trust and can consume your account quota. A failed verification command can trigger one correction.
+The optional [CLI](./commands.md) launches a new process. Run `docket doctor` to check installed capabilities. Review the repository first. Each invocation needs explicit trust and can consume your account quota. For a small task, stay in your current session to avoid loading the project context again.
 
 ```sh
-docket grab owner/repo#42 --agent codex --trust-project
+docket grab owner/repo#42 --agent codex --trust-project --no-retry
 # After a reviewer requests changes
-docket resume owner/repo#42 --agent codex --trust-project
+docket resume owner/repo#42 --agent codex --trust-project --no-retry
 ```
 
-Use `--agent claude` for Claude Code. Check [tested versions and limitations](./release.md#client-compatibility) first. If a client stops, inspect `git status`, `git diff` and new files in the workspace. Continue manually with the saved brief.
+`--no-retry` stops Docket from launching the agent again after a failed check. One launch can still involve several model requests. For Claude Code, use `--agent claude` and optionally set `--max-turns 4`. Neither option caps tokens.
+
+Check [tested versions and limitations](./release.md#client-compatibility) first. If a client stops, inspect `git status`, `git diff` and new files in the workspace. Continue manually with the saved brief.
 
 For a new PR, [review the evidence](./commands.md#confirm-an-agents-evidence) in `docket submit`. Press **E** to confirm the observation and **S** to publish. After feedback, update the existing PR.

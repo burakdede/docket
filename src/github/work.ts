@@ -49,7 +49,7 @@ function base(cwd: string, branch: string) {
 
 const defaults = { git, gateConfigAt, recordVerification, wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
-type Options = { resume?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
+type Options = { resume?: boolean; retry?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
 
 export async function executeWork(input: string, release: boolean, opts: Options, deps = defaults) {
@@ -110,7 +110,7 @@ export async function executeWork(input: string, release: boolean, opts: Options
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
     const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
     if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
-    return assist(target, live, worktreePath, work, message, agent, maxTurns, deps);
+    return assist(target, live, worktreePath, work, message, { agent, maxTurns, retry: opts.retry }, deps);
   } catch {
     if (opts.resume) return stop(5, "Could not confirm the PR or a matching workspace. Local files preserved. Check git status, the PR author and the latest commit on GitHub before retrying.");
     return stop(5, "Could not confirm GitHub or workspace state. Inspect local files and retry.");
@@ -118,7 +118,7 @@ export async function executeWork(input: string, release: boolean, opts: Options
 }
 
 function assist(target: Target, live: Live, cwd: string, work: Context, message: string,
-  agent: SupportedAgent, maxTurns: number, deps: WorkServices) {
+  { agent, maxTurns, retry = true }: { agent: SupportedAgent; maxTurns: number; retry?: boolean }, deps: WorkServices) {
   const { base: baseRef, pr } = work;
   const head = deps.git(cwd, "rev-parse", "HEAD");
   const config = deps.gateConfigAt(baseRef, cwd);
@@ -161,7 +161,7 @@ function assist(target: Target, live: Live, cwd: string, work: Context, message:
       report.evidence = lines.map(line => line.replace(/\s+/g, " ").replace(/[\\`*_{}[\]()<>!#|~@]/g, "\\$&")).join("\n\n");
     }
     const verified = deps.recordVerification(cwd, work, live.scope, report, true);
-    if (verified.passed || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
+    if (verified.passed || !retry || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
       const next = !verified.passed ? "Resolve the verification failures before continuing."
         : !verified.evidence ? "Add an observation with docket verify --evidence."
         : pr ? "Review the evidence and update the existing PR." : "Review the diff and confirm the evidence with docket submit.";

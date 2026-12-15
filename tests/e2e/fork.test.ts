@@ -60,7 +60,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     const changed = join(worktreePath, "new.txt");
     for (const agent of ["codex", "claude"]) {
       writeFileSync(join(root, agent), readFileSync("tests/fixtures/agent.cjs"), { mode: 0o755 });
-      const result = run(root, 0, "grab", issue, "--agent", agent, "--trust-project");
+      const result = run(root, 0, "grab", issue, "--agent", agent, "--trust-project", "--no-retry");
       assert.equal(result.agent.version, agent + " fixture");
       assert.match(result.report.evidence, /File count 0 to 1/);
       assert.equal(readFileSync(changed, "utf8"), "new file");
@@ -105,7 +105,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.equal(git("-C", resumed.worktreePath, "rev-parse", "HEAD"), report.candidate_commit);
     assert.equal(run(root, 0, "resume", issue).worktreePath, resumed.worktreePath);
     for (const agent of ["codex", "claude"]) {
-      const result = run(root, 0, "resume", issue, "--agent", agent, "--trust-project");
+      const result = run(root, 0, "resume", issue, "--agent", agent, "--trust-project", "--no-retry");
       assert.equal(result.agent.version, agent + " fixture");
       assert.equal(result.worktreePath, resumed.worktreePath);
     }
