@@ -98,7 +98,7 @@ In a [sample of 300 PRs](./docs/pr_sample.md), LangChain’s bot flagged **37 of
 
 ```sh
 docket list burakdede/docket --state available
-docket inspect burakdede/docket#41 --json
+docket inspect burakdede/docket#41
 ```
 
 ![Terminal recording of the invitation and ownership check for issue 41.](./docs/invitation.gif)
