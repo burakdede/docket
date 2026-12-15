@@ -158,6 +158,12 @@ describe("CLI core commands", () => {
         chmodSync(p, 0o755);
       }
 
+      const unsupported = spawnSync(process.execPath, [cliPath, "doctor"], { env: { PATH: binDir }, encoding: "utf8" });
+      assert.doesNotMatch(unsupported.stdout, /Available agents: claude/);
+      assert.match(unsupported.stdout, /claude.*--json-schema/i);
+      writeFileSync(join(binDir, "claude"), `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "Claude Code 1"; else echo "--print --output-format --json-schema"; fi
+`);
       const okDoc = spawnSync(process.execPath, [cliPath, "doctor"], {
         env: { PATH: binDir },
         encoding: "utf8",

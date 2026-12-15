@@ -59,6 +59,8 @@ describe("E2E build, packaging, and CLI smoke tests", () => {
 
     assert.ok(paths.includes("dist/cli.js"));
     assert.ok(paths.includes("skills/docket/SKILL.md"));
+    assert.ok(paths.includes("skills/docket/agents/openai.yaml"));
+    assert.ok(paths.includes("skills/docket-maintainer/agents/openai.yaml"));
     assert.ok(paths.includes("skills/docket-maintainer/SKILL.md"));
     assert.ok(paths.includes("templates/gates.yml"));
     assert.ok(!paths.includes("templates/docket-lease.yml"));

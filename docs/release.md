@@ -20,6 +20,6 @@ Request changes and push a revision. Verify the same review card follows the hea
 | Client | Evidence for 0.0.1 |
 | --- | --- |
 | Codex CLI 0.177.4 | One isolated edit returned a valid structured answer. The independent regression failed before the edit and passed afterward. |
-| Claude Code 2.1.347 | Argument checks and simulated reports passed. The live client exited before editing. Live compatibility remains unverified. |
+| Claude Code 2.1.347 | Both skills installed. Local fixtures exercised grab and resume. The restricted live client exited with status 1 before editing. Live compatibility remains unverified. |
 
 Use the [manual path](./contributors.md) when a client cannot finish. A successful process or a model report alone cannot verify a patch.

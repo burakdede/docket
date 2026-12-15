@@ -60,7 +60,7 @@
   "files": [
     "dist",
     "templates",
-    "skills/docket/SKILL.md",
+    "skills/docket",
     "skills/docket-maintainer",
     "README.md",
     "LICENSE"

@@ -12,7 +12,7 @@ Open the linked issues to check overlapping work. A different assignee today can
 
 ## `docket doctor`
 
-Checks `git --version`, `gh auth status`, and local `claude` / `codex` availability. Exits `1` if Git or authenticated GitHub CLI access is missing. Coding agents are optional.
+Checks Git, GitHub authentication and the installed Codex and Claude Code command flags. This sends no model prompt. Check the client’s sign-in and permissions separately. Exits `1` if Git or authenticated GitHub CLI access is missing. Coding agents are optional.
 
 ## `docket init`
 

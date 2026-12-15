@@ -54,6 +54,14 @@ function runCommands(commands: string[], commit: string, cwd?: string): GateRepo
   }
 }
 
+export function gateConfigAt(policyRef: string, source: string) {
+  const policyPath = execFileSync("git", ["ls-tree", "--name-only", policyRef, "--", ".specify/gates.yml"], {
+    cwd: source,
+    encoding: "utf8",
+  });
+  return policyPath ? loadGateConfig({ fromGitRef: policyRef, cwd: source }) : null;
+}
+
 /** Bind policy and approved commands to one immutable tree, even if the source changes mid-run. */
 export function runAllGates(options: {
   baseRef: string;
@@ -74,11 +82,7 @@ export function runAllGates(options: {
   }).trimEnd();
   const candidate = captureCandidate(source);
   const policyRef = options.trustBaseConfig ? base : candidate.commit;
-  const policyPath = execFileSync("git", ["ls-tree", "--name-only", policyRef, "--", ".specify/gates.yml"], {
-    cwd: source,
-    encoding: "utf8",
-  });
-  const config = policyPath ? loadGateConfig({ fromGitRef: policyRef, cwd: source }) : null;
+  const config = gateConfigAt(policyRef, source);
   const entries = inspectGitDiff(base, source, candidate.commit);
   const violations = config ? evaluateDiffPolicy(entries, config) : [];
   const commands = config?.verification.commands ?? [];

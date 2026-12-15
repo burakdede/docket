@@ -96,6 +96,11 @@ export function projectIssue(snapshot: Snapshot, publish: ReturnType<typeof publ
   const render = (time: string) => [
     prefix, `### ${title}`, markdownBrief({ ...facts, observed_at: time }), action,
     "Stop if the brief changes. Report checks, observations and remaining uncertainty.",
+    "<details><summary>Continue in Codex or Claude Code</summary>",
+    ["```text", `Check https://github.com/${snapshot.repository}/issues/${facts.issue} for my account.`,
+      "Verify the current brief, owner and existing PR. Tell me the next step.",
+      "Wait for my approval before claiming or editing.", "```"].join("\n"),
+    "</details>",
   ].filter(Boolean).join("\n\n").replaceAll("@", "@\u200b");
   const oldTime = previous?.comment.body.match(/Checked ([\dT:.Z-]+)/)?.[1];
   const body = oldTime && render(oldTime) === previous?.comment.body ? previous.comment.body : render(facts.observed_at);

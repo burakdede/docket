@@ -1,0 +1,4 @@
+interface:
+  display_name: "Docket Contributor"
+  short_description: "Find invited work or resume a GitHub pull request"
+  default_prompt: "Use $docket to find up to three available issues in this repository. Recommend one and wait before claiming it."

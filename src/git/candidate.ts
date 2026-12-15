@@ -11,7 +11,8 @@ export function candidateTree(cwd?: string, head = "HEAD") {
 
   try {
     git("read-tree", head);
-    git("add", "--all", "--", ":/", ":(top,exclude).docket");
+    // A literal ignored directory makes git add fail even in an exclusion.
+    git("add", "--all", "--", ":/", ":(top,exclude)[.]docket", ":(top,exclude)[.]docket/*");
     return git("write-tree");
   } finally {
     rmSync(directory, { recursive: true, force: true });
