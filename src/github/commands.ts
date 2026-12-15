@@ -55,7 +55,17 @@ export function registerReads(program: Command, reader = githubReader, request =
           if (issue && (!opts.state || issue.state === opts.state)) issues.push(issue);
         }
         if (opts.json) console.log(JSON.stringify({ repository, issues }));
-        else for (const issue of issues) console.log(`#${issue.issue}  ${issue.state}  ${issue.goal.split("\n")[0]}`);
+        else if (!issues.length) console.log("No matching invitations in " + repository + ".");
+        else {
+          const lines = [opts.state === "available" ? "Available contributions" : "Invitations in " + repository];
+          for (const issue of issues) {
+            const mode = issue.mode === "self" ? "Self-service" : "Maintainer selection";
+            const details = [...(issue.labels ?? []), mode];
+            if (issue.state !== opts.state) details.push(issue.state);
+            lines.push(`#${issue.issue}  ${issue.goal.split("\n")[0]}\n      ${details.join(" · ")}`);
+          }
+          console.log(lines.join("\n\n"));
+        }
       } catch {
         stop(!!opts.json, 5, "Unable to read invitations. Check GitHub access and retry.");
       }

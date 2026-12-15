@@ -26,6 +26,7 @@ const timestamp = z.iso.datetime();
 export const commentSchema = z.object({ id, body: z.string(), user: person, created_at: timestamp, updated_at: timestamp });
 const issue = z.object({
   title: z.string(), body: z.string().nullable(), state: z.enum(["open", "closed"]),
+  labels: z.array(z.object({ name: z.string() })).optional(),
   assignees: z.array(person), pull_request: z.never().optional(),
 });
 const event = z.object({ event: z.string(), created_at: timestamp, assignee: person.nullish() });
@@ -132,7 +133,8 @@ export function githubReader(repository: string, request = api, links = relation
       retired: invitation.retired || current.state === "closed", binding,
     });
     const facts = describeIssue({
-      ...invitation, number, repositoryId: meta.id, ownership, pulls, observedAt,
+      ...invitation, number, labels: current.labels?.map(label => label.name).filter(name => !name.startsWith("docket:")),
+      repositoryId: meta.id, ownership, pulls, observedAt,
     });
     return { facts, invitation, comments, pulls, ownership, mayManage, throughClaim: previous?.through_claim ?? 0 };
   }

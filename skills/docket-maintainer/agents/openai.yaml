@@ -1,0 +1,4 @@
+interface:
+  display_name: "Docket Maintainer"
+  short_description: "Draft a focused GitHub issue invitation"
+  default_prompt: "Use $docket-maintainer to draft a contribution invitation for this GitHub issue."

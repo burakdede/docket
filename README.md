@@ -42,7 +42,11 @@ docket init --dry-run
 docket init
 ```
 
-**2. Publish a task.** Open a GitHub issue with a reproducible problem and acceptance criteria. Take [Docket’s own issue #41](https://github.com/burakdede/docket/issues/41). `docket preview` flags two people working on the same issue only while both PRs are open. Once they close, the report can’t distinguish parallel work from a contributor picking up an abandoned fix.
+**2. Publish a task.** If the issue already describes the fix, comment `/docket open` and assign someone in GitHub. Or use the [maintainer skill](./skills/docket-maintainer/SKILL.md) in your existing session.
+
+> Read this issue, check for existing PRs, and inspect the implementation and tests. Draft a Docket invitation with a small regression test and clear limits. Leave posting to me.
+
+**Example.** Open a GitHub issue with a reproducible problem and acceptance criteria. Take [Docket’s own issue #41](https://github.com/burakdede/docket/issues/41). `docket preview` flags two people working on the same issue only while both PRs are open. Once they close, the report can’t distinguish parallel work from a contributor picking up an abandoned fix.
 
 We linked two real PR pairs and the tests to extend. Then we [posted this comment](https://github.com/burakdede/docket/issues/41#issuecomment-7717094133) to let one volunteer claim the work.
 
@@ -106,7 +110,11 @@ If the goal changes, post a revised `/docket open` comment. The current owner co
 
 ## For contributors
 
-You can start entirely in GitHub. The CLI and coding agents are optional.
+In your existing coding session, use the [contributor skill](./skills/docket/SKILL.md) or paste this request with the repository URL.
+
+> Find up to three available Docket issues with clear boundaries and a test I can run. Explain which one you recommend. Wait for me to choose before claiming anything.
+
+You can also work entirely in GitHub. Both the CLI and the skills are optional.
 
 **1. Find an invitation.** Look for issues labeled `docket:ask` or `docket:available`. Read the brief and check linked PRs before editing.
 

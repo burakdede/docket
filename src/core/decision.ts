@@ -15,6 +15,7 @@ export const issueSchema = z.strictObject({
   expires_at: z.iso.datetime().nullable(),
   primary_pr: id.nullable(),
   related_prs: z.array(id),
+  labels: z.array(z.string()).optional(),
   goal: z.string(),
   exclude: z.array(z.string()),
   evidence: z.string(),
@@ -28,6 +29,7 @@ export type NextAction = "ASK" | "OTHER" | "START" | "RESUME" | "STOP";
 
 export function describeIssue(input: {
   repositoryId: number;
+  labels?: string[] | undefined;
   number: number;
   revision: number;
   brief: ReturnType<typeof buildBrief>;
@@ -49,6 +51,7 @@ export function describeIssue(input: {
     expires_at: grant?.expires == null ? null : new Date(grant.expires).toISOString(),
     primary_pr: pulls.find((pr) => pr.id === binding?.id)?.number ?? null,
     related_prs: pulls.filter((pr) => pr.state === "open" && pr.id !== binding?.id).map((pr) => pr.number),
+    ...(input.labels && { labels: input.labels }),
     goal: brief.goal,
     exclude: brief.exclude,
     evidence: brief.evidence,
