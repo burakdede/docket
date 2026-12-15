@@ -43,6 +43,9 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.equal(report.files_changed, 1);
     const preview = run(worktreePath, 6, "submit");
     assert.equal(preview.draft.commit, report.candidate_commit);
+    assert.match(preview.summary, /new.txt/);
+    assert.match(preview.summary, /No local commands ran/);
+    assert.match(preview.summary, /No path scope configured/);
     assert.match(preview.draft.body, /Fixes #42/);
     assert.match(preview.patch, /new file/);
     state.linked = true;

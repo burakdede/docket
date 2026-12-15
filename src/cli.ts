@@ -11,7 +11,7 @@ import { installWorkflows, migrationPreview } from "./github/install.js";
 import { registerReads, stop } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
-import { submit, verifyWorkspace } from "./git/submission.js";
+import { submit, verifyWorkspace, type SubmissionPreview } from "./git/submission.js";
 import { workspace } from "./git/workspace.js";
 import { cleanAllWorktrees } from "./git/worktree.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
@@ -328,8 +328,9 @@ Examples:
         const url = await submit(process.cwd(), opts, async (value) => {
           preview = value;
           if (opts.json) return false;
-          console.log(value.patch, value.draft.title, value.draft.body);
-          return !!input.isTTY && !!output.isTTY && await confirmDiff("Push this commit and open a draft? [y/N] ");
+          if (input.isTTY && output.isTTY) return reviewSubmission(value);
+          console.log(value.summary, value.patch, value.draft.body);
+          return false;
         });
         if (opts.json) console.log(JSON.stringify(preview));
         if (url) console.log(url);
@@ -343,6 +344,32 @@ Examples:
     });
   registerReads(program);
   return program;
+}
+
+export async function reviewSubmission(preview: SubmissionPreview, io: {
+  input: NodeJS.ReadableStream; output: NodeJS.WritableStream;
+} = { input, output }) {
+  const rl = createInterface(io);
+  const show = (text: string) => io.output.write(text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "") + "\n");
+  try {
+    show(preview.summary);
+    rl.setPrompt("\n[D] Full diff   [P] PR preview   [S] Push and open draft   [Q] Quit  ");
+    rl.prompt();
+    for await (const key of rl) {
+      switch (key.trim().toLowerCase()) {
+        case "d": show(preview.patch); break;
+        case "p": show(preview.draft.title + "\n\n" + preview.draft.body); break;
+        case "s": return true;
+        case "q":
+        case "": return false;
+        default: show("Choose D, P, S or Q.");
+      }
+      rl.prompt();
+    }
+    return false;
+  } finally {
+    rl.close();
+  }
 }
 
 export async function confirmDiff(promptText: string, io: {

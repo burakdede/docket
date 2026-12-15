@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
-import { createProgram, confirmDiff, detectEcosystem, initRepository } from "../../src/cli.js";
+import { createProgram, confirmDiff, reviewSubmission, detectEcosystem, initRepository } from "../../src/cli.js";
 import { GateConfigSchema } from "../../src/gate/schema.js";
 import { generateCompletionScript } from "../../src/ui/completion.js";
 
@@ -306,4 +306,23 @@ describe("CLI core commands", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+it("reviews a draft without publishing on quit, EOF or arbitrary input", async () => {
+  const draft = { repository: "owner/repo", actor: "lee", branch: "patch", base: "main",
+    title: "Respect retry limits", body: "Waited five seconds", commit: "a".repeat(40) };
+  for (const [keys, expected] of [["d\np\ns\n", true], ["x\nq\n", false], ["", false], ["\n", false]] as const) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const decision = reviewSubmission({ draft, patch: "+delay\x1b[2J", summary: "2 files" }, { input, output });
+    input.end(keys);
+    assert.equal(await decision, expected);
+    const screen = output.read().toString();
+    assert.match(screen, /2 files/);
+    if (expected) {
+      assert.match(screen, /\+delay/);
+      assert.match(screen, /Waited five seconds/);
+      assert.doesNotMatch(screen, /\x1b/);
+    }
+  }
 });

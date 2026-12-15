@@ -26,6 +26,7 @@ export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject
   writeFileSync(path, JSON.stringify(report.passed ? {
     ...work, commit: report.candidate_commit, tree: report.candidate_tree, head: report.head_sha,
     evidence: opts.evidence ?? "", policy: report.policy_digest,
+    commands: report.command_results.map(result => result.command),
   } : null), { mode: 0o600 });
   return { ...report, scope: result, contract_hash: work.digest };
 }
@@ -54,8 +55,14 @@ export interface Draft {
   title: string;
 }
 
+export interface SubmissionPreview {
+  draft: Draft;
+  patch: string;
+  summary: string;
+}
+
 export async function submit(cwd: string, opts: { template?: string; title?: string },
-  confirm: (preview: { draft: Draft; patch: string }) => Promise<boolean>,
+  confirm: (preview: SubmissionPreview) => Promise<boolean>,
   services = { current, api, publish }) {
   const work = workspace(cwd);
   if (!work) throw new Error("Run submit inside a Docket workspace.");
@@ -90,7 +97,18 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
   };
   const patch = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--binary", saved.base + "..." + saved.commit);
   if (!patch) throw new Error("No changes to submit.");
-  if (!await confirm({ draft, patch })) return;
+  const stat = git(cwd, "diff", "--no-ext-diff", "--no-textconv", "--stat", saved.base + "..." + saved.commit);
+  const summary = [
+    `${work.issue} · ${title}`,
+    `Draft from ${draft.actor}:${draft.branch} into ${draft.repository}:${draft.base}`,
+    stat,
+    `Ownership confirmed · revision ${saved.revision} unchanged`,
+    live.scope ? "Paths within configured scope" : "No path scope configured",
+    ...(saved.commands.length ? saved.commands.map(cmd => "Passed locally · " + cmd) : ["No local commands ran"]),
+    "Evidence supplied · Review the observation before submitting.",
+    saved.agent ? "Assisted by " + saved.agent : "",
+  ].filter(Boolean).join("\n");
+  if (!await confirm({ draft, patch, summary })) return;
   const latest = refresh();
   if (latest.branch !== draft.base || latest.actor.login !== draft.actor) throw new Error("Publication target changed.");
   return services.publish(cwd, draft);

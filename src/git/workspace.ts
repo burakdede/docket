@@ -10,6 +10,7 @@ const context = z.object({
 export type Context = z.infer<typeof context>;
 export const receipt = context.extend({
   tree: sha, commit: sha, head: sha, evidence: z.string(), policy: z.string(),
+  commands: z.array(z.string()).default([]),
 });
 
 export function git(cwd: string, ...args: string[]) {
