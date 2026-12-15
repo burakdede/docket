@@ -6,17 +6,15 @@ Read the project’s contribution and security policies first. Use its private r
 
 ```mermaid
 flowchart TD
-    A[Read the issue card] --> B{Who owns the work?}
-    B -->|Someone else| C[Check their PR or pick another issue]
-    B -->|No owner| D{How does the maintainer choose?}
-    D -->|Self-service| E[Comment /docket claim]
-    D -->|Selection| F[Propose an approach]
-    E --> G[Wait for confirmed ownership]
-    F --> G
-    B -->|You| H{Is there a linked PR?}
-    G --> H
-    H -->|Yes| I[Continue on the existing branch]
-    H -->|No| J[Reproduce the problem and prepare a fix]
+    A[Check the issue card] -->|Available| B[Comment /docket claim]
+    A -->|Selection| C[Propose an approach]
+    A -->|Someone else owns it| D[Coordinate with the owner]
+    B --> E[Wait for confirmed ownership]
+    C --> E
+    A -->|You own it| F{Existing PR?}
+    E --> F
+    F -->|Yes| G[Continue on the same PR]
+    F -->|No| H[Reproduce the problem]
 ```
 
 **Before editing**, check the assignee and linked PRs. On `docket:available`, comment `/docket claim` and wait for your name and deadline. On `docket:ask`, propose an approach and wait for assignment. A copied comment can be stale. Give an agent the same issue, project instructions and limits you would use yourself.
