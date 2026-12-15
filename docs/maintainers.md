@@ -2,17 +2,16 @@
 
 ## Install
 
-Build the preview from this repository with Git, Node.js 24, and npm. The unscoped npm package `docket` belongs to another project.
+For a GitHub-only setup, copy [the signal](../.github/workflows/docket_signal.yml) and [the writer](../.github/workflows/docket.yml) into `.github/workflows/` and review them together. You can skip the CLI.
+
+For the CLI, install Git, Node.js 24 or newer and [GitHub CLI](https://cli.github.com/). Use the scoped package. The unscoped `docket` package belongs to another project.
 
 ```sh
-git clone https://github.com/burakdede/docket.git
-cd docket
-npm ci --ignore-scripts
-npm run build
-npm pack
-npm install --global ./burakdede-docket-0.0.1.tgz
+npm install --global @burakdede/docket@0.0.1
 docket --version
 ```
+
+Alternatively, download the tarball and checksums from [the GitHub release](https://github.com/burakdede/docket/releases/tag/v0.0.1). From the download directory, run `shasum -a 256 -c SHA256SUMS`, then `npm install --global ./burakdede-docket-0.0.1.tgz`.
 
 Expect `0.0.1`. Sign in with `gh auth login` for GitHub reads. You can now [try the demo](../README.md#try-the-cli-on-a-live-issue).
 
