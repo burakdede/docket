@@ -4,7 +4,11 @@
 
 Docket is a GitHub Action for coordinating open source contributions. Maintainers pick the issues, confirm an owner and say how to verify the fix. Contributors and coding agents see which work is wanted, who’s already working on it and what counts as done.
 
-[See an issue](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714301867) · [See the resulting PR](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Set up Docket](#for-maintainers) · [Find a fix](#for-contributors)
+[See an issue](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714301867) · [See the resulting PR](https://github.com/burakdede/docket-demo/pull/3#issuecomment-7714672357) · [Set up Docket](#for-maintainers) · [Find a fix](#for-contributors) · [Install the CLI](#try-the-cli-on-a-live-issue)
+
+![GitHub walkthrough showing an invitation, a claim, the owner and existing PR a second contributor would see, and the evidence a reviewer receives.](./docs/github-workflow.gif)
+
+[25-second walkthrough](./docs/github-workflow.gif) · Real GitHub examples from [Docket #41](https://github.com/burakdede/docket/issues/41), [demo #8](https://github.com/burakdede/docket-demo/issues/8#issuecomment-7715153790) and [demo #1](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714310362). One account played both roles. The test ran locally.
 
 ## From “tests pass” to “my staged changes survived”
 
@@ -28,10 +32,6 @@ Docket carries that request into [PR #3](https://github.com/burakdede/docket-dem
 | **Contributor reports** | The count went from 0 to 2. The index was byte-for-byte identical. The focused test passed. |
 | **Docket observed** | One file changed at `48cc4c4`. No path restrictions were configured. Docket didn’t evaluate CI. |
 | **Reviewer decides** | Does the test prove the staged content survives? |
-
-![GitHub walkthrough showing an invitation, a claim, the owner and existing PR a second contributor would see, and the evidence a reviewer receives.](./docs/github-workflow.gif)
-
-[25-second walkthrough](./docs/github-workflow.gif) · Real GitHub examples from [Docket #41](https://github.com/burakdede/docket/issues/41), [demo #8](https://github.com/burakdede/docket-demo/issues/8#issuecomment-7715153790) and [demo #1](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714310362). One account played both roles. The test ran locally.
 
 ## For maintainers
 
@@ -63,19 +63,11 @@ To draft an invitation with the [maintainer skill](./docs/agents.md#install-the-
 3. Reproduce the problem, implement the agreed change and repeat the check.
 4. Open a PR with `Fixes #42` (use your issue number) and the requested observation under `## Evidence`. Follow the [project’s guidelines](./docs/contributors.md).
 
-GitHub is enough. If you prefer the [CLI](./docs/commands.md), replace the repository and issue number below. Only the last command requests a claim.
-
-```sh
-docket list owner/repo --state available
-docket inspect owner/repo#42 --json
-docket grab owner/repo#42
-```
-
-With the [contributor skill](./docs/agents.md#install-the-optional-skills) in Codex or Claude Code, start with one request.
+Prefer to stay in your editor? Copy **Continue in Codex or Claude Code** from the issue card. The [optional skills](./docs/agents.md) can also find work for you.
 
 > Find three available Docket issues in this repository. Recommend one based on scope and reproducibility. Wait for my approval before claiming it.
 
-[Verify the patch](./docs/commands.md#docket-verify) · [Preview a draft](./docs/commands.md#docket-submit) · [Resume after review](./docs/commands.md#docket-resume)
+[See the full workflow](./docs/contributors.md) · [Verify the patch](./docs/commands.md#docket-verify) · [Preview a draft](./docs/commands.md#docket-submit) · [Resume after review](./docs/commands.md#docket-resume)
 
 ## Why use Docket?
 
@@ -94,16 +86,20 @@ In a [sample of 300 PRs](./docs/pr_sample.md), LangChain’s bot flagged **37 of
 
 ## Try the CLI on a live issue
 
-[Issue #41](https://github.com/burakdede/docket/issues/41) asks how to distinguish overlapping PRs from someone picking up an abandoned attempt. [Install the preview CLI](./docs/maintainers.md#install), sign in with `gh auth login`, and check the current status without claiming it.
+With Node.js 24 or newer, Git and [GitHub CLI](https://cli.github.com/) installed, try two read-only examples. Sign in with `gh auth login` if needed.
 
 ```sh
+npm install --global @burakdede/docket@0.0.1
 docket list burakdede/docket --state available
 docket inspect burakdede/docket#41
+docket inspect burakdede/docket-demo#1
 ```
 
-![Terminal recording of the invitation and ownership check for issue 41.](./docs/invitation.gif)
+![Terminal showing the scope and evidence requested for issue 41, then the owner and existing PR on demo issue 1.](./docs/invitation.gif)
 
-[Replay the recording](./docs/invitation.cast) · [Understand the decision](./docs/invitations.md#agent-handoff)
+At recording time, [#41](https://github.com/burakdede/docket/issues/41) was open for a claim. [Demo #1](https://github.com/burakdede/docket-demo/issues/1) already had an owner and [PR #3](https://github.com/burakdede/docket-demo/pull/3). Check the current owner before starting.
+
+[Replay the terminal session](./docs/invitation.cast) · [Request one claim](./docs/commands.md#docket-grab) · [Alternative install](./docs/maintainers.md#install)
 
 **v0.0.1 preview** · [Codex and Claude Code](./docs/agents.md) both passed a live editing test. The [separate-account fork test](./docs/release.md#two-account-drill) remains open.
 
