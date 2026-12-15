@@ -11,11 +11,13 @@ Check the relevant implementation and test coverage. If work exists, suggest a s
 
 Prefer `/docket open` alone when the issue already defines the work. For a narrow, independently testable change suggest `/docket open self`. For competing approaches or design changes, leave selection to the maintainer.
 
-Return one copyable comment. State the observable outcome, repeat `Exclude:` for each boundary, name the smallest failing and passing check under `Evidence:`, and reserve `Review:` for the decision a human must make. Use one line per field.
+Return one copyable comment. State the observable outcome, repeat `Accept:` for each testable outcome and `Exclude:` for each boundary, name the smallest failing and passing check under `Evidence:`, and reserve `Review:` for the decision a human must make. Use one line per field.
 
 ```text
 /docket open self
 Goal: Delay a 429 retry for the seconds in Retry-After.
+Accept: Wait the full delay before retrying.
+Accept: Fall back to the existing delay for malformed headers.
 Exclude: Changing public APIs.
 Exclude: Adding dependencies.
 Evidence: Use a fake clock to show no retry before 5 seconds and one at 5 seconds.

@@ -123,17 +123,24 @@ export function projectReview(
     ? `[${check.name}](${check.url}) ${check.signal}` : `${check.name} ${check.signal}`);
   const count = `${data.changed_files} ${data.changed_files === 1 ? "file" : "files"}`;
   const scope = paths.state === "unscoped" ? "No path scope configured" : `Scope: ${paths.state}`;
+  const title = {
+    review: "Ready for review", checking: "Waiting for CI", author: "Awaiting author",
+    attention: "Maintainer input needed", retired: "Review retired",
+  }[response.queue];
   const body = [
     prefix,
-    `**${response.queue} · #${pr.number} → #${facts.issue} · revision ${facts.revision}**`,
+    `### ${title} · #${pr.number} → #${facts.issue} · revision ${facts.revision}`,
+    facts.holder_login && `**Owner** · ${plain(facts.holder_login)}`,
     `**[Goal](https://github.com/${repository}/issues/${facts.issue}#issuecomment-${invitation.sourceId})** · ${plain(facts.goal)}`,
+    facts.acceptance && "**Acceptance criteria**\n" + facts.acceptance.map((item) => "- " + plain(item)).join("\n"),
     `**Requested** · ${plain(facts.evidence)}`,
     `**Observed** · [${count} at ${head.slice(0, 7)}](${url}/files). ${scope}. ${signals.join(", ") || "CI not evaluated by Docket."}`,
+    `**Review** · ${outstanding.length} outstanding change requests · [Diff](${url}/files) · [Checks](${url}/checks)`,
     `**[Contributor reports](${url})** · ${plain(evidence?.reports.join(" ").slice(0, 1500) ?? "") || "No observation supplied."}`,
     evidence?.limitations.length && "Reproduction has limitations. Review the contributor’s explanation.",
     comparison && `[${comparison.text}](${comparison.url})`,
     `**Next** · ${plain(response.reasons.join(". "))}`,
-    `**Reviewer decision** · ${invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" ")}`,
+    `**Reviewer decision** · ${plain(invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" "))}`,
   ].filter(Boolean).join("\n\n");
   if (details.parse(read(path)).head.sha !== head) throw new Error("PR head changed during review");
   publish(pr.number, response.queue, body.replaceAll("@", "@\u200b"), comments, facts.issue);

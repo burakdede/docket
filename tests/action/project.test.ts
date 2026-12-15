@@ -241,3 +241,15 @@ it("converges after a thousand deliveries across a hundred issue queues", () => 
     assert.equal(findCard(entry.comments, index + 1)?.data.holder_id, index + 100);
   }
 });
+
+it("shows a self-service path and the outcomes the contributor must demonstrate", () => {
+  const snapshot = inspect([{ ...open, body: "/docket open self\nAccept: Wait 5s\nReview: Check limits" }]);
+  projectIssue(snapshot, (_, status, body) => {
+    assert.equal(status, "available");
+    assert.match(body, /Available for contribution/);
+    assert.match(body, /- Wait 5s/);
+    assert.match(body, /Review: Check limits/);
+    assert.match(body, /docket grab acme\/project#42/);
+    assert.match(body, /72 hours/);
+  });
+});

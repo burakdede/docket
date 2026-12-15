@@ -136,7 +136,7 @@ export function githubReader(repository: string, request = api, links = relation
       ...invitation, number, labels: current.labels?.map(label => label.name).filter(name => !name.startsWith("docket:")),
       repositoryId: meta.id, ownership, pulls, observedAt,
     });
-    return { facts, invitation, comments, pulls, ownership, mayManage, throughClaim: previous?.through_claim ?? 0 };
+    return { repository, claimHours: policy.self_claim_hours, facts, invitation, comments, pulls, ownership, mayManage, throughClaim: previous?.through_claim ?? 0 };
   }
 
   return { inspect, policy, defaultBranch: meta.default_branch, managedIssues: links.managedIssues };

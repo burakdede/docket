@@ -78,3 +78,11 @@ describe("repository policy", () => {
     }
   });
 });
+
+it("revisions each acceptance criterion and preserves their order", () => {
+  const request = "/docket open self\nAccept: Wait five seconds\nAccept: Keep the retry limit";
+  const original = brief(request);
+  assert.notEqual(original.digest, brief(request.replace("five", "ten")).digest);
+  assert.deepEqual(original.acceptance, ["Wait five seconds", "Keep the retry limit"]);
+  assert.equal(Object.hasOwn(brief("/docket open"), "acceptance"), false);
+});
