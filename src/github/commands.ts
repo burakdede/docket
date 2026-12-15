@@ -44,15 +44,23 @@ export function registerReads(program: Command, reader = githubReader, request =
   program.command("list <repository>")
     .description("List current invitations from GitHub")
     .option("--state <state>", "Filter by invitation state")
+    .option("--label <label>", "Match a project label")
+    .option("--limit <count>", "Stop after this many matching invitations")
     .option("--json", "Write one JSON object")
-    .action((repository: string, opts: { state?: string; json?: boolean }) => {
+    .action((repository: string, opts: { state?: string; label?: string; limit?: string; json?: boolean }) => {
       if (!repositoryName.safeParse(repository).success) return stop(!!opts.json, 2, "Expected owner/repo.");
+      const limit = Number(opts.limit ?? Number.MAX_SAFE_INTEGER);
+      if (!Number.isSafeInteger(limit) || limit < 1) return stop(!!opts.json, 2, "Expected a positive integer limit.");
       try {
         const source = reader(repository);
         const issues: Issue[] = [];
-        for (const number of source.managedIssues()) {
+        const advertised = opts.limit && opts.state === "available" ? "available" : undefined;
+        for (const number of source.managedIssues(advertised)) {
           const issue = source.inspect(number)?.facts;
-          if (issue && (!opts.state || issue.state === opts.state)) issues.push(issue);
+          if (!issue || (opts.state && issue.state !== opts.state)) continue;
+          if (opts.label && !issue.labels?.some(label => label.toLowerCase() === opts.label!.toLowerCase())) continue;
+          issues.push(issue);
+          if (issues.length === limit) break;
         }
         if (opts.json) console.log(JSON.stringify({ repository, issues }));
         else if (!issues.length) console.log("No matching invitations in " + repository + ".");

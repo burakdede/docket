@@ -87,7 +87,7 @@ docket inspect owner/repo#42 --json
 docket inspect owner/repo#42 --format markdown
 ```
 
-List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --json` for agent discovery. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --label bug --limit 3 --json` for a shortlist. A limited availability search starts with the `docket:available` label and rechecks each match. Omit the limit to check all invitations, including recently expired claims whose labels have yet to refresh. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
 
 ## Local agent results
 

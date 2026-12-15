@@ -175,3 +175,25 @@ it("shows real project labels and the invitation mode without guessing a task ty
   await run("--state", "owned");
   assert.match(output.mock.calls.at(-1)!.arguments[0], /No matching invitations/);
 });
+
+it("stops a shortlist after live matches, skipping stale claims and other labels", async t => {
+  const output = t.mock.method(console, "log", () => {});
+  const program = new Command();
+  const visited: number[] = [];
+  const read = (path: string) => {
+    const number = Number(path.match(/issues\/(\d+)/)?.[1]);
+    if (!number) return request(path);
+    if (path.endsWith("/events?per_page=100")) return [];
+    if (path.includes("comments?")) return [comment(1, "/docket open self")];
+    visited.push(number);
+    return { title: "Retry", body: "Wait after 429", state: "open", assignees: number === 1 ? [lee] : [],
+      labels: [{ name: number === 2 ? "docs" : "bug" }, { name: "docket:available" }] };
+  };
+  registerReads(program, () => githubReader(repo, read, {
+    ...links, relatedPulls: () => [], managedIssues: () => [1, 2, 3, 4, 5],
+  }));
+  await program.parseAsync(["node", "docket", "list", repo, "--state", "available", "--label", "bug", "--limit", "2", "--json"]);
+  const result = JSON.parse(output.mock.calls.at(-1)!.arguments[0]);
+  assert.deepEqual(result.issues.map((issue: { issue: number }) => issue.issue), [3, 4]);
+  assert.deepEqual(visited, [1, 2, 3, 4]);
+});

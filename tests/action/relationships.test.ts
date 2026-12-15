@@ -28,6 +28,11 @@ it("paginates both directions and keeps foreign targets out of mutation queues",
   assert.deepEqual(api.relatedPulls(42), [87]);
   assert.deepEqual(api.managedIssues(), [42]);
   assert.equal(api.closingIssues(87).length, 2);
+  const shortlist = relationships(repository, args => {
+    assert.match(args[1]!, /labels:\["docket:available"\]/);
+    return { data: { repository: { page: page([item(42)]) } } };
+  });
+  assert.deepEqual(shortlist.managedIssues("available"), [42]);
 });
 
 it("rejects partial, malformed and repeating responses", () => {
