@@ -185,3 +185,16 @@ it("keeps the patch without running checks if ownership changes during the edit"
   assert.equal(result.code, 5);
   assert.match(result.message, /Ownership/);
 });
+
+it("returns the failed verification without another agent call when retries are off", async () => {
+  for (const agent of ["codex", "claude"]) {
+    const { deps, calls } = fixture();
+    const pass = deps.runAllGates;
+    deps.runAllGates = params => ({
+      ...pass(params), passed: false, violations: [{ rule: "verification_command_failed", message: "failed" }],
+    });
+    const result = await executeWork(input, false, { ...opts, agent, retry: false }, deps);
+    assert.equal(result.code, 4);
+    assert.deepEqual(calls, ["prepare", "initial", "agent"]);
+  }
+});

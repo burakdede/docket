@@ -40,10 +40,10 @@ _docket_completions() {
       COMPREPLY=( $(compgen -W "--base --trust-project --evidence --trust-base-config --output --json --help" -- "\${cur}") )
       ;;
     grab)
-      COMPREPLY=( $(compgen -W "--no-wait --trust-project --agent --max-turns --json --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--no-wait --trust-project --agent --no-retry --max-turns --json --help" -- "\${cur}") )
       ;;
     resume)
-      COMPREPLY=( $(compgen -W "--trust-project --agent --max-turns --json --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--trust-project --agent --no-retry --max-turns --json --help" -- "\${cur}") )
       ;;
     *)
       COMPREPLY=( $(compgen -W "--help" -- "\${cur}") )
@@ -90,10 +90,10 @@ _docket() {
           _arguments '--base[Base git ref]:ref:' '--trust-project[Allow project commands]' '--evidence[Observation]:text:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
           ;;
         grab)
-          _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '--json[Print JSON]'
+          _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
           ;;
         resume)
-          _arguments '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--max-turns[Max agent turns per attempt]:turns:' '--json[Print JSON]'
+          _arguments '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
           ;;
         completion)
           _arguments '1:shell:(bash zsh fish)'
@@ -129,7 +129,8 @@ complete -c docket -n '__fish_seen_subcommand_from verify' -l output -d 'Write J
 complete -c docket -n '__fish_seen_subcommand_from verify' -l json -d 'Print JSON report to stdout'
 complete -c docket -n '__fish_seen_subcommand_from grab' -l no-wait -d 'Return after requesting a claim'
 complete -c docket -n '__fish_seen_subcommand_from grab resume' -l agent -d 'Coding agent (claude | codex)' -xa 'claude codex'
-complete -c docket -n '__fish_seen_subcommand_from grab resume' -l max-turns -d 'Max turns per attempt' -r
+complete -c docket -n '__fish_seen_subcommand_from grab resume' -l no-retry -d 'Skip the second agent run'
+complete -c docket -n '__fish_seen_subcommand_from grab resume' -l max-turns -d 'Claude turns per attempt' -r
 complete -c docket -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
 `;
   }
