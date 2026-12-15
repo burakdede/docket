@@ -50,7 +50,7 @@ Start with one issue. Docket runs in your public repository through GitHub Actio
 | `docket:review` | A reviewer compares the patch with the requested outcome. |
 | `docket:attention` | A maintainer resolves a conflict or missing information. |
 
-To draft an invitation with the [maintainer skill](./skills/docket-maintainer/SKILL.md), try this request.
+To draft an invitation with the [maintainer skill](./docs/agents.md#install-the-optional-skills), try this request.
 
 > Inspect this issue, linked PRs and existing tests. Draft a Docket invitation with a regression test, clear limits and one question for review. Leave posting to me.
 
@@ -71,7 +71,7 @@ docket inspect owner/repo#42 --json
 docket grab owner/repo#42
 ```
 
-With the [contributor skill](./skills/docket/SKILL.md) in Codex or Claude Code, start with one request.
+With the [contributor skill](./docs/agents.md#install-the-optional-skills) in Codex or Claude Code, start with one request.
 
 > Find three available Docket issues in this repository. Recommend one based on scope and reproducibility. Wait for my approval before claiming it.
 
