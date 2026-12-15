@@ -261,3 +261,28 @@ it("shows a self-service path and the outcomes the contributor must demonstrate"
     assert.match(body, /72 hours/);
   });
 });
+
+it("returns to review only when every blocking reviewer is requested again", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const reviews = [3, 4].map(id => ({
+    user: { id }, state: "CHANGES_REQUESTED", submitted_at: new Date().toISOString(), commit_id: null,
+  }));
+  function queue(ids: number[], draft = false) {
+    let result;
+    projectReview("acme/project", snapshot, pr, parsePolicy(), (_, status) => { result = status; }, path => {
+      if (path.includes("reviews?")) return reviews;
+      if (path.includes("?")) return [];
+      return { id: 8, body: "## Evidence\nWaited 5s", changed_files: 0, head: { sha: "a".repeat(40) },
+        requested_reviewers: ids.map(id => ({ id })), created_at: at, draft, state: "open" };
+    });
+    return result;
+  }
+  assert.equal(queue([3, 9]), "author");
+  assert.equal(queue([3, 4]), "review");
+  assert.equal(queue([3, 4], true), "author");
+  assert.equal(queue([]), "author");
+});

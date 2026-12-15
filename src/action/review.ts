@@ -29,6 +29,7 @@ const review = z.object({
 const file = z.object({ filename: z.string(), previous_filename: z.string().optional(), status: z.string() });
 const details = z.object({
   id, body: z.string().nullable(), changed_files: z.int().nonnegative(), head: z.object({ sha }),
+  requested_reviewers: z.array(z.object({ id })).default([]),
   created_at: time, draft: z.boolean(), state: z.string(),
 });
 
@@ -87,7 +88,9 @@ export function projectReview(
   const ready = comments.findLast((entry) => entry.user.type === "User" && entry.created_at === entry.updated_at &&
     parseCommand("created", entry.user.type, entry.body)?.kind === "ready" &&
     (entry.user.id === pr.authorId || entry.user.id === facts.holder_id || snapshot.mayManage(entry.user)));
-  const requestedChanges = outstanding.some((item) => !ready || item.submitted_at >= ready.created_at);
+  const requested = new Set(data.requested_reviewers.map(user => user.id));
+  const requestedChanges = outstanding.some(item =>
+    !requested.has(item.user.id) && (!ready || item.submitted_at >= ready.created_at));
   const checks = assessChecks(policy.checks, head, policy.checks.length ? latestChecks(root, head, read) : []);
   const attention: string[] = [];
   if (facts.state === "changed" || facts.state === "attention") attention.push(facts.reason);
@@ -135,7 +138,7 @@ export function projectReview(
     facts.acceptance && "**Acceptance criteria**\n" + facts.acceptance.map((item) => "- " + plain(item)).join("\n"),
     `**Requested** · ${plain(facts.evidence)}`,
     `**Observed** · [${count} at ${head.slice(0, 7)}](${url}/files). ${scope}. ${signals.join(", ") || "CI not evaluated by Docket."}`,
-    `**Review** · ${outstanding.length} outstanding change requests · [Diff](${url}/files) · [Checks](${url}/checks)`,
+    `**Review** · ${outstanding.length} outstanding change requests${outstanding.length && !requestedChanges ? " (response ready)" : ""} · [Diff](${url}/files) · [Checks](${url}/checks)`,
     `**[Contributor reports](${url})** · ${plain(evidence?.reports.join(" ").slice(0, 1500) ?? "") || "No observation supplied."}`,
     evidence?.limitations.length && "Reproduction has limitations. Review the contributor’s explanation.",
     comparison && `[${comparison.text}](${comparison.url})`,

@@ -29,6 +29,8 @@ it("isolates untrusted pull request signals from the default branch writer", () 
   const signal = parse(readFileSync("templates/docket_signal.yml", "utf8"));
   const writer = parse(readFileSync("templates/docket.yml", "utf8"));
   assert.deepEqual(signal.permissions, {});
+  assert.ok(signal.on.pull_request.types.includes("review_requested"));
+  assert.ok(signal.on.pull_request.types.includes("review_request_removed"));
   assert.deepEqual(signal.jobs.signal.steps, [{ run: 'echo "Refresh linked Docket issues"' }]);
   assert.deepEqual(writer.on.workflow_run, { workflows: [signal.name], types: ["completed"] });
   assert.equal(writer.on.pull_request_target, undefined);
