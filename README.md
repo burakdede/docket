@@ -1,8 +1,16 @@
 # Docket
 
-**Know who’s fixing an issue and what the reviewer needs to see.**
+**Get the contributions you asked for, with the evidence you need to review them.**
 
-Docket is a GitHub Action for public repositories. A maintainer invites help and asks for a specific result. Docket shows the owner and linked PR on the issue, then puts the request beside the contributor’s report and configured CI checks on the PR.
+Docket is a GitHub Action for public repositories. Invite fixes and set rules for contributors and coding agents before work begins.
+
+- **Avoid duplicate work.** Show who owns the issue and link the existing PR.
+- **Set [contribution rules](./docs/invitations.md#contribution-rules-for-v020).** Reserve beginner issues for manual work, request AI disclosure and guide contributors through self-review.
+- **Know when to review.** See the request, the author’s observations and configured CI results side by side. The [queue](./docs/maintainers.md#review-queue) shows who acts next.
+
+No hosted service, database, AI subscription or contributor CLI required.
+
+[Demo PR](https://github.com/burakdede/docket-demo/pull/3) · [Install](./docs/maintainers.md#install) · [Contributor guide](./docs/contributors.md)
 
 ![A maintainer asks for a file count and an unchanged Git index. The owner finds PR #3. The reviewer checks whether staged changes survived.](./docs/github-workflow.gif)
 
@@ -10,14 +18,14 @@ Docket is a GitHub Action for public repositories. A maintainer invites help and
 
 ## For maintainers
 
-[Install two workflows](./docs/maintainers.md#install). Post a new comment on an existing issue, then assign one contributor in GitHub.
+After installing both workflows, comment on an issue and assign one contributor.
 
 ```text
 /docket open
 Evidence: Count 0 → 2, index unchanged.
 ```
 
-For self-service claims, use `/docket open self`. Review PRs labeled [`docket:review`](./docs/maintainers.md#review-queue). Your CI and merge rules stay in place.
+For self-service claims, use `/docket open self`. Your CI and merge rules stay in place. [Try one issue](./docs/pilot.md#phase-a-usability).
 
 ## For contributors
 
@@ -25,7 +33,7 @@ On a `docket:available` issue, comment `/docket claim` and wait for confirmation
 
 ## Try the CLI on a live issue
 
-GitHub alone is enough. With the [optional CLI](./docs/maintainers.md#install), this read-only check shows your next step.
+This read-only [CLI](./docs/maintainers.md#install) command shows your next step.
 
 ```sh
 docket inspect burakdede/docket-demo#1
