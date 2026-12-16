@@ -29,7 +29,8 @@ export function current(target: Target, request = api, reader = githubReader) {
   const { facts, invitation, ownership } = snapshot;
   const action = nextAction(facts, actor.id, Date.now());
   return {
-    actor, action, facts, agentAccess: snapshot.agentAccess, digest: invitation.brief.digest, kind: ownership.grant?.kind,
+    actor, action, facts, agentAccess: snapshot.agentAccess, contributions: snapshot.contributions,
+    digest: invitation.brief.digest, kind: ownership.grant?.kind,
     scope: facts.scope ? source.policy.scopes[facts.scope] : undefined, branch: source.defaultBranch, heading: source.policy.evidence_heading,
     url: `https://github.com/${target.repository}/issues/${target.issueNumber}#issuecomment-${invitation.sourceId}`,
   };

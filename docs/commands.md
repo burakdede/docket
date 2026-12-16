@@ -101,6 +101,19 @@ Docket checks client capabilities before sending a task. Codex uses a workspace-
 
 ## `docket submit`
 
+[Review what changed](./draft_review.png), why it helps and what remains unchecked. The preview calls out new files, tests and workflow changes. Press **E** to see evidence with the original links. When the project requires disclosure, review the body with **P** and press **A** only if you already supplied it. Docket never checks a box for you. Quit to edit the draft if needed.
+
+For a human-written description, interactive submission prepares a private temporary file with the closing link and project template. Edit it in your own editor. Include your reasoning outside the evidence section, the observation or specific limitation under the configured heading, and any required disclosure. Save before previewing. The file stays available for recovery. Remove it when finished.
+
+To use your own complete UTF-8 body, keep it outside the checkout and pass it to both commands. Docket preserves the supplied text and line endings. JSON mode never starts an editor, creates a template file or publishes.
+
+```sh
+docket submit --body-file ../my-pr.md --json
+docket submit --body-file ../my-pr.md
+```
+
+Include one closing reference such as `Fixes #42`. Keep the body at or below 64 KiB. If your body or patch changes during review, preview again and reverify any code edits.
+
 In a workspace prepared with grab, run `docket verify --evidence "Observed 0 files before and 2 after"`. Add `--trust-project` for approved local commands. Verify again after any edit.
 
 Use `docket submit --json` for the patch and proposed draft without publishing. For repositories with several PR templates, pass `--template` and the tracked path. Review the title, evidence, sign-off and disclosure. Interactive `docket submit` shows the file summary, local commands that passed, scope and disclosure. Press **D** for the diff, **P** for the PR body, or **Q** to leave without publishing. Only **S** approves pushing the verified commit to a separate fork and opening a draft. Docket rechecks the candidate and ownership before pushing. If the response is lost, retry the same submission. Docket checks for the exact fork branch and commit first.

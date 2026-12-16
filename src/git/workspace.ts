@@ -15,6 +15,7 @@ export type Context = z.infer<typeof context>;
 export const receipt = context.extend({
   tree: sha, commit: sha, head: sha, evidence: z.string(), policy: z.string(),
   agentDraft: z.boolean().optional(),
+  unchecked: z.array(z.string()).optional(),
   commands: z.array(z.string()).default([]),
 });
 
@@ -56,7 +57,7 @@ export function recordVerification(
   writeFileSync(path, JSON.stringify(report.passed ? {
     ...work, commit: report.candidate_commit, tree: report.candidate_tree, head: report.head_sha,
     evidence: report.evidence ?? "", agentDraft, policy: report.policy_digest,
-    commands: report.command_results.map(result => result.command),
+    unchecked: report.unchecked, commands: report.command_results.map(result => result.command),
   } : null), { mode: 0o600 });
   return { ...report, scope: result, contract_hash: work.digest };
 }
