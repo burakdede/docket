@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
+import { readEvidence } from "../core/evidence.js";
 import { candidateTree } from "../git/candidate.js";
 import { file, git, receipt, sha, workspace } from "../git/workspace.js";
 import { relationships } from "./relationships.js";
@@ -10,7 +11,12 @@ const pull = z.object({
   state: z.literal("open"), user: z.object({ id: z.int() }), base: z.object({ ref: z.string() }),
   head: z.object({ sha, ref: z.string().regex(/^[\w][\w./-]*$/), repo: z.object({ full_name: z.string() }) }),
 });
-const review = z.object({ state: z.string(), body: z.string().nullish(), commit_id: sha.nullish() });
+const review = z.object({
+  user: z.object({ id: z.int().positive() }), state: z.string(), body: z.string().nullish(), commit_id: sha.nullish(),
+});
+const comparison = z.object({
+  status: z.literal("ahead"), files: z.array(z.object({ filename: z.string(), status: z.string() })).min(1),
+});
 
 export function primary(repository: string, live: Live, read = api) {
   const number = live.facts.primary_pr;
@@ -24,25 +30,73 @@ export function primary(repository: string, live: Live, read = api) {
   return { number, head: data.head.sha, branch: data.head.ref };
 }
 
-export function reviewContext(repository: string, pr: ReturnType<typeof primary>, read = api) {
+function changedFiles(repository: string, url: string, last: string | undefined, head: string, read: typeof api) {
+  if (last === head) return ["No commits since the last review."];
+  if (last) {
+    try {
+      const pair = last + "..." + head;
+      const { files } = comparison.parse(read(`repos/${repository}/compare/${pair}`));
+      return [
+        `Changes since review · https://github.com/${repository}/compare/${pair}`,
+        ...files.slice(0, 20).map(file => `${file.status} · ${file.filename}`),
+        ...(files.length > 20 ? ["Showing the first 20 paths. Open the comparison for more."] : []),
+      ];
+    } catch {
+      return [`Changes since review unavailable. Open the full diff · ${url}/files`];
+    }
+  }
+  return [`No reviewed commit available. Open the full diff · ${url}/files`];
+}
+
+export function reviewContext(repository: string, pr: ReturnType<typeof primary>, heading: string,
+  read = api, threads = relationships(repository).openThreads) {
   const path = `repos/${repository}/pulls/${pr.number}`;
   const reviews = z.array(review).parse(read(path + "/reviews?per_page=100", true));
-  const threads = relationships(repository).openThreads(pr.number);
-  const last = reviews.findLast(item => item.commit_id)?.commit_id;
-  const url = "https://github.com/" + repository;
+  const open = threads(pr.number);
+  const latest = new Map<number, z.infer<typeof review>>();
+  for (const item of reviews) {
+    if (["CHANGES_REQUESTED", "APPROVED", "DISMISSED"].includes(item.state)) latest.set(item.user.id, item);
+  }
+  const requests = [...latest.values()].filter(item => item.state === "CHANGES_REQUESTED");
+  const last = reviews.findLast(item => item.commit_id && item.state !== "PENDING")?.commit_id ?? undefined;
+  const url = `https://github.com/${repository}/pull/${pr.number}`;
+  const changes = changedFiles(repository, url, last, pr.head, read);
+  const current = pull.extend({ body: z.string().nullish() }).parse(read(path));
+  if (current.head.sha !== pr.head || current.head.ref !== pr.branch) throw new Error("PR moved");
+  let evidence;
+  try {
+    evidence = readEvidence(current.body ?? "", heading).reports.join(" ").slice(0, 1000);
+  } catch {
+    evidence = "Check duplicate evidence headings on the PR.";
+  }
   const feedback = [
-    `PR #${pr.number} · fork/${pr.branch} · ${pr.head} · ${url}/pull/${pr.number}`,
-    last && last !== pr.head && `Changes since review: ${url}/compare/${last}...${pr.head}`,
-    "Review history",
-    ...reviews.map(item => `${item.state}: ${item.body ?? ""}`),
-    `Open threads (${threads.length}) · latest reply in each`,
-    ...threads.map(item => {
+    `PR #${pr.number} · fork/${pr.branch} · ${url}`,
+    last && "Reviewed " + last, "Head " + pr.head,
+    ...changes,
+    `Open change requests (${requests.length})`,
+    ...requests.map(item => `- ${item.body || "Read the review on GitHub."}`),
+    `Open threads (${open.length}) · latest reply in each`,
+    ...open.map(item => {
       const reply = item.comments.nodes[0];
       return `${item.path}: ${reply?.body ?? ""} ${reply?.url ?? ""}`;
     }),
-    "Review the patch locally. Update this PR only. Do not push or open another PR.",
+    evidence && "PR evidence · freshness unknown · " + evidence,
+    "Refresh the evidence. A response requests another review. The reviewer decides what is resolved.",
+    "Only the author should push to this fork branch and update the existing PR.",
   ].filter(Boolean).join("\n");
   return feedback.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+/** A local receipt describes only the exact candidate that was verified. */
+export function priorEvidence(original: string, live: Live, repository: string) {
+  const path = file(original, "verified");
+  if (!existsSync(path)) return "";
+  const result = receipt.safeParse(JSON.parse(readFileSync(path, "utf8")));
+  if (!result.success) return "";
+  const saved = result.data;
+  if (saved.actor !== live.actor.id || saved.repo !== live.facts.repository_id ||
+      saved.issue !== repository + "#" + live.facts.issue || !saved.evidence) return "";
+  return `Previous local report at ${saved.commit} · ${saved.evidence.slice(0, 1000)}`;
 }
 
 export function resumeWorkspace(original: string, repository: string, pr: ReturnType<typeof primary>, live: Live) {

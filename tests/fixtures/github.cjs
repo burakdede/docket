@@ -33,6 +33,9 @@ else if (query) {
     "/issues/87": { pull_request: {} },
     "/pulls/87": { id: 300, number: 87, user: actor, state: "open", merged: false, created_at: date,
       draft: state.draft, base: { ref: "main" }, head: { sha: state.head ?? "a".repeat(40), ref: "fix-count", repo: { full_name: "lee/project" } }, body: state.body, changed_files: 1 },
+    ["/compare/" + state.base + "..." + state.head]: {
+      status: "ahead", files: [{ filename: "new.txt", status: "added" }],
+    },
     "/pulls/87/files": [{ filename: "count.ts", status: "added" }],
     "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED", body: "Include ignored files",
       submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: state.head ? state.base : null }] : [],

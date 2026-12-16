@@ -47,7 +47,7 @@ Add `--agent codex` or `--agent claude` with `--trust-project` only after review
 
 ## `docket resume`
 
-Run `docket resume owner/repo#42` when you own the issue and wrote its primary PR from your fork. Docket shows the current brief, review history, the latest reply in each open thread and a comparison link if the reviewed commit differs. Open the printed workspace. It starts at the exact PR commit and leaves your original checkout and staging area intact.
+Run `docket resume owner/repo#42` when you own the issue and wrote its primary PR from your fork. Docket shows the reviewed and current commits, changed paths, outstanding requests and latest replies in open threads. If comparison fails, use the full diff link. Check the commit beside earlier local evidence. PR text alone cannot establish freshness. Open the printed workspace. It starts at the exact PR commit and leaves your original checkout and staging area intact.
 
 To use a local agent after reviewing the project, run `docket resume owner/repo#42 --agent codex --trust-project`. Substitute `claude` for Claude Code. If the PR or local files differ, Docket stops. Check `git status` and compare your commits with the PR before continuing manually. Save any local work.
 
