@@ -37,6 +37,22 @@ Request changes and push a revision. Verify the same review card follows the hea
 
 ## Client compatibility
 
+### v0.2.0 verification
+
+Tested [the packaged candidate](https://github.com/burakdede/docket/commit/9636812405d58178321cbcce2071e55fbd1c6c2b) on Node 24. The [Action](https://github.com/burakdede/docket/commit/1e837bf603bdd206a9362781601c589adda4a34f) and [skills](https://github.com/burakdede/docket/commit/fce54f0876a0392e580eae51ebbf050b28493a60) have separate pins. [Linux and macOS checks](https://github.com/burakdede/docket/actions/runs/49815693081) cover type checking, bundle identity, full tests with coverage and packing.
+
+| Check | Result and boundary |
+| --- | --- |
+| Clean npm installation | Verified the executable, manifest, both workflows, repeat installation, inspection, local verification and private JSON draft preview. [Package evidence and SHA-256](https://github.com/burakdede/docket/issues/66) |
+| Upgrade and rollback | [Disposable installs and read-only sandbox replay](https://github.com/burakdede/docket/issues/64) preserved the owner, primary PR and card identities. |
+| Codex CLI 0.178.0 | Both installed role instructions produced the parser-tested invitation, respected manual-only work and selected the existing assisted session. |
+| Claude Code 2.1.348 with Haiku | Both roles passed the same cases. The earlier skill incorrectly discouraged a manual invitation. [Correction and retest](https://github.com/burakdede/docket/pull/82) |
+| Separate accounts | [Pending a second participant](https://github.com/burakdede/docket/issues/65). Keep tagging and publication on hold. |
+
+The live clients received the installed skill text and synthetic decisions in disposable projects. Both left publication to the author and distinguished old CI from current evidence. These trials did not exercise automatic skill discovery or live GitHub writes. Automated fork tests use real local Git worktrees and simulated clients.
+
+### Previous client compatibility
+
 | Client | Evidence for 0.0.1 |
 | --- | --- |
 | Codex CLI 0.177.4 | One isolated edit returned a valid structured answer. The independent regression failed before the edit and passed afterward. |
