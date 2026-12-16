@@ -350,3 +350,20 @@ it("requires a separate evidence decision before pushing an agent draft", async 
     assert.match(output.read().toString(), /Waited five seconds/);
   }
 });
+
+it("keeps disclosure acknowledgement separate from viewing evidence and publication", async () => {
+  const draft = { repository: "owner/repo", actor: "lee", branch: "patch", base: "main",
+    title: "Count files", body: "My disclosure", commit: "a".repeat(40) };
+  for (const [keys, expected] of [["e\ns\n", false], ["a\nq\n", false], ["e\na\ns\n", true]] as const) {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const decision = reviewSubmission({ draft, patch: "+file", summary: "1 file",
+      evidence: "Count rose to 2", disclosureRequired: true }, { input, output });
+    input.end(keys);
+    assert.equal(await decision, expected);
+    const screen = output.read().toString();
+    assert.match(screen, /disclosure/);
+    if (keys.startsWith("e")) assert.match(screen, /Count rose to 2/);
+    assert.equal(draft.body, "My disclosure");
+  }
+});

@@ -2,7 +2,8 @@
 import { PolicyError } from "./core/policy.js";
 import { AgentFailure, probeAgent } from "./agent/adapters.js";
 import { execFileSync } from "node:child_process";
-import { lstatSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
@@ -13,7 +14,7 @@ import { installWorkflows, migrationPreview } from "./github/install.js";
 import { registerReads, stop } from "./github/commands.js";
 import { executeWork } from "./github/work.js";
 import { runAllGates } from "./gate/runner.js";
-import { submit, verifyWorkspace, type SubmissionPreview } from "./git/submission.js";
+import { DraftError, submit, verifyWorkspace, type SubmissionPreview } from "./git/submission.js";
 import { workspace } from "./git/workspace.js";
 import { cleanAllWorktrees } from "./git/worktree.js";
 import { generateCompletionScript, SUPPORTED_SHELLS, type SupportedShell } from "./ui/completion.js";
@@ -332,15 +333,17 @@ Examples:
     .description("Preview a verified patch and confirm a draft on your fork")
     .option("--title <title>", "Draft PR title")
     .option("--template <path>", "Select a repository PR template")
+    .option("--body-file <path>", "Use a contributor-written PR body outside the checkout")
     .option("--json", "Preview without publishing")
     .action(async (opts) => {
       let preview;
       try {
-        const url = await submit(process.cwd(), opts, async (value) => {
+        const interactive = !opts.json && input.isTTY && output.isTTY;
+        const url = await submit(process.cwd(), { ...opts, prepareBody: interactive ? prepareBody : undefined }, async (value) => {
           preview = value;
           if (opts.json) return false;
-          if (input.isTTY && output.isTTY) return reviewSubmission(value);
-          console.log(value.summary, value.patch, value.draft.body);
+          if (interactive) return reviewSubmission(value);
+          console.log(printable([value.summary, value.patch, value.draft.body].join("\n")));
           return false;
         });
         if (opts.json) console.log(JSON.stringify(preview));
@@ -349,7 +352,8 @@ Examples:
       } catch (error) {
         if (error instanceof PolicyError) return stop(!!opts.json, 5, error.message);
         process.exitCode = 5;
-        const reason = "Check your workspace, GitHub access, template and verified evidence before retrying.";
+        const reason = error instanceof DraftError ? printable(error.message)
+          : "Check your workspace, GitHub access, template and verified evidence before retrying.";
         if (opts.json) console.log(JSON.stringify({ reason }));
         else console.error(reason);
       }
@@ -358,35 +362,62 @@ Examples:
   return program;
 }
 
+function printable(text: string) {
+  return text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+}
+
+async function prepareBody(starter: string) {
+  const path = join(mkdtempSync(join(tmpdir(), "docket-draft-")), "body.md");
+  writeFileSync(path, starter, { mode: 0o600 });
+  const retry = `docket submit --body-file "${path}"`;
+  console.log(`Edit ${path} in your editor. Explain why, what changed and what remains uncertain.`);
+  console.log("Keep the closing link, include evidence and follow the disclosure rules. Resume with " + retry);
+  if (!await confirmDiff("Saved and ready to preview? [y/N] ", { input, output })) {
+    throw new DraftError("Nothing published. Resume with " + retry);
+  }
+  return path;
+}
+
 export async function reviewSubmission(preview: SubmissionPreview, io: {
   input: NodeJS.ReadableStream; output: NodeJS.WritableStream;
 } = { input, output }) {
   const rl = createInterface(io);
-  const show = (text: string) => io.output.write(text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "") + "\n");
+  const show = (text: string) => io.output.write(printable(text) + "\n");
   try {
     show(preview.summary);
     let confirmed = !preview.evidenceDraft;
+    let disclosed = !preview.disclosureRequired;
+    if (!disclosed) {
+      show("AI disclosure required. Press A if included, or Q to edit with --body-file.");
+    }
     if (preview.evidenceDraft) {
       show("\nProposed evidence\n" + preview.evidenceDraft);
       show("Press E to confirm this observation, or Q to revise it with docket verify --evidence.");
     }
-    rl.setPrompt("\n[D] Full diff   [P] PR preview   [S] Push and open draft   [Q] Quit  ");
+    const acknowledge = preview.disclosureRequired ? "  [A] Disclosure" : "";
+    rl.setPrompt(`\n[D] Diff  [P] Body  [E] Evidence${acknowledge}\n[S] Push and open draft  [Q] Quit  `);
     rl.prompt();
     for await (const key of rl) {
       switch (key.trim().toLowerCase()) {
         case "d": show(preview.patch); break;
         case "p": show(preview.draft.title + "\n\n" + preview.draft.body); break;
         case "e":
+          show(preview.evidence ?? preview.evidenceDraft ?? "See the PR body for evidence.");
+          if (!confirmed) show("Evidence confirmed.");
           confirmed = true;
-          show("Evidence confirmed. Press S to submit or Q to quit.");
+          break;
+        case "a":
+          if (!disclosed) show("Disclosure acknowledged. The PR body is unchanged.");
+          disclosed = true;
           break;
         case "s":
-          if (confirmed) return true;
-          show("Confirm the evidence with E before submitting.");
+          if (confirmed && disclosed) return true;
+          if (!confirmed) show("Confirm the evidence with E before submitting.");
+          if (!disclosed) show("Press A if your disclosure is in the template, or Q to revise it.");
           break;
         case "q":
-        case "": return false;
-        default: show("Choose D, P, S or Q.");
+        case "": show("Nothing published. Edit your body or evidence and run docket submit again."); return false;
+        default: show("Choose D, P, E, S or Q.");
       }
       rl.prompt();
     }

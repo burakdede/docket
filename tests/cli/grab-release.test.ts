@@ -7,6 +7,7 @@ import { issueSchema } from "../../src/core/decision.js";
 const input = "acme/widget#42";
 const opts = { agent: "codex", trustProject: true };
 const live: Live = {
+  contributions: { description: "standard", ai_disclosure: "project" },
   agentAccess: { allowed: true },
   action: "START", actor: { id: 1, login: "sam" }, branch: "main", heading: "Evidence", url: "issue",
   kind: "select", scope: undefined, digest: "digest",

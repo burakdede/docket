@@ -40,6 +40,9 @@ _docket_completions() {
     verify)
       COMPREPLY=( $(compgen -W "--base --trust-project --evidence --trust-base-config --output --json --help" -- "\${cur}") )
       ;;
+    submit)
+      COMPREPLY=( $(compgen -W "--body-file --template --title --json --help" -- "\${cur}") )
+      ;;
     inspect)
       COMPREPLY=( $(compgen -W "--agent --format --json --help" -- "\${cur}") )
       ;;
@@ -93,6 +96,9 @@ _docket() {
         verify)
           _arguments '--base[Base git ref]:ref:' '--trust-project[Allow project commands]' '--evidence[Observation]:text:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
           ;;
+        submit)
+          _arguments '--body-file[Contributor PR body]:file:_files' '--template[Project template]:file:_files' '--title[Title]:title:' '--json[Preview JSON]'
+          ;;
         inspect)
           _arguments '--agent[Check assistance rules]' '--format[Output format]:format:(terminal markdown json)' '--json[Print JSON]'
           ;;
@@ -127,6 +133,7 @@ complete -c docket -n '__fish_use_subcommand' -a 'release' -d 'Release a grant a
 complete -c docket -n '__fish_use_subcommand' -a 'clean' -d 'Remove all local cached worktrees'
 complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell completion script'
 
+complete -c docket -n '__fish_seen_subcommand_from submit' -l body-file -r -F -d 'Contributor PR body'
 complete -c docket -n '__fish_seen_subcommand_from inspect' -l agent -d 'Check assistance rules'
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
 complete -c docket -n '__fish_seen_subcommand_from verify grab resume' -l trust-project -d 'Allow project commands'

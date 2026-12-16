@@ -53,3 +53,30 @@ export function addEvidence(body: string, text: string, heading = "Evidence"): s
   if (!existing) return `${body}${body ? gap : ""}## ${heading}${gap}${text}${newline}`;
   return body.slice(0, existing.offset) + gap + text + newline + body.slice(existing.offset);
 }
+
+const closing = /\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/gi;
+
+/** Compare prose outside the evidence section without treating examples as closing instructions. */
+export function inspectBody(body: string, heading: string) {
+  const evidence = section(body, heading);
+  const end = evidence?.blocks.at(-1)?.position?.end.offset;
+  const prose: string[] = [];
+  const targets: string[] = [];
+  function visit(node: Nodes) {
+    if (node.type === "blockquote" || node.type === "code" || node.type === "html" ||
+        node.type === "delete" || node.type === "heading" || node.type === "inlineCode") return;
+    if (node.type === "text") {
+      for (const match of node.value.matchAll(closing)) {
+        targets.push((match[1]?.toLowerCase() ?? "") + "#" + match[2]);
+      }
+      const offset = node.position!.start.offset!;
+      if (!evidence || !end || offset < evidence.offset || offset >= end) {
+        const text = node.value.replace(closing, "").trim();
+        if (text && !placeholder.test(text)) prose.push(text);
+      }
+    }
+    if ("children" in node) node.children.forEach(visit);
+  }
+  visit(markdown.parse(body));
+  return { targets, prose, evidence: evidence && end ? body.slice(evidence.offset, end).trim() : "" };
+}
