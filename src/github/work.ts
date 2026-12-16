@@ -8,7 +8,7 @@ import { gateConfigAt, runAllGates } from "../gate/runner.js";
 import { git, recordVerification, remember, type Context } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
 import { parseIssueUrl } from "./lease.js";
-import { primary, resumeWorkspace, reviewContext } from "./resume.js";
+import { primary, priorEvidence, resumeWorkspace, reviewContext } from "./resume.js";
 import { api, githubReader } from "./read.js";
 
 const viewer = z.object({ id: z.int().positive(), login: z.string().regex(/^[\w-]+$/) });
@@ -111,8 +111,9 @@ export async function executeWork(input: string, release: boolean, opts: Options
     let { worktreePath } = deps.prepareIssueWorktree({
       ...target, defaultBranch: live.branch, contributorLogin: actor.login, skipForkEnsure: true,
     });
+    const earlier = pr ? priorEvidence(worktreePath, live, target.repository) : "";
     if (pr) worktreePath = resumeWorkspace(worktreePath, target.repository, pr, live);
-    const feedback = pr ? reviewContext(target.repository, pr) : "";
+    const feedback = pr ? reviewContext(target.repository, pr, live.heading) : "";
     const baseRef = deps.base(worktreePath, live.branch);
     const work = deps.remember(worktreePath, {
       issue: target.repository + "#" + target.issueNumber, base: baseRef, pr, actor: actor.id,
@@ -120,8 +121,11 @@ export async function executeWork(input: string, release: boolean, opts: Options
     });
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
     const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
-    if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
-    return assist(target, live, worktreePath, work, message, { agent, maxTurns, retry: opts.retry }, deps);
+    if (!agent) {
+      const summary = earlier ? message + "\n" + earlier.replace(/[\x00-\x1f\x7f-\x9f]/g, " ") : message;
+      return { code: 0, message: summary, worktreePath, baseRef, facts, pr };
+    }
+    return assist(target, live, worktreePath, work, pr ? message + "\nDo not push or open another PR." : message, { agent, maxTurns, retry: opts.retry }, deps);
   } catch (error) {
     if (error instanceof PolicyError) return stop(5, error.message);
     if (opts.resume) return stop(5, "Could not confirm the PR or a matching workspace. Local files preserved. Check git status, the PR author and the latest commit on GitHub before retrying.");

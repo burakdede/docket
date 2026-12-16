@@ -115,6 +115,12 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.match(resumed.message, /count.ts/);
     assert.doesNotMatch(resumed.message, /resolved.ts/);
     assert.match(resumed.message, /Changes since review/);
+    assert.ok(resumed.message.includes("Reviewed " + state.base));
+    assert.ok(resumed.message.includes("Head " + report.candidate_commit));
+    assert.match(resumed.message, /added · new.txt/);
+    assert.ok(resumed.message.includes("Previous local report at " + report.candidate_commit));
+    assert.match(resumed.message, /Open change requests \(1\)/);
+    assert.match(resumed.message, /reviewer decides/);
     Object.assign(state, { head: state.base });
     writeFileSync(file, JSON.stringify(state));
     assert.match(run(root, 5, "resume", issue).message, /preserved/);
