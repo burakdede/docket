@@ -79,6 +79,10 @@ docket completion fish > ~/.config/fish/completions/docket.fish
 
 ## `docket inspect` and `docket list`
 
+For an existing coding session, check that `docket inspect --help` lists `--agent`. Upgrade to v0.2.0 or later if missing. Run `docket inspect owner/repo#42 --agent --json` before assisted work. This reads policy without claiming the issue or launching another client. Read the returned action even on exit 0. A protected label or unavailable label data under a restriction returns `STOP` with an issue link. Plain inspect checks the manual path.
+
+Docket rechecks managed agent work before launch, retries, verification and submission. A new restriction leaves files and ownership intact. Stop assisted work, check the invitation, and release the claim if you cannot continue. A running external process can finish its current call before the next check.
+
 Use an authenticated GitHub CLI. Both commands read directly from GitHub. In a terminal, `inspect` shows the owner, brief and next step. Piping it produces Markdown. Use `--json` for automation or `--format terminal` to keep the terminal layout.
 
 ```sh

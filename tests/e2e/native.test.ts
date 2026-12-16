@@ -6,6 +6,33 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import type { Comment } from "../../src/core/history.js";
 
+it("stops an existing agent on a protected issue while leaving manual access intact", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "docket-policy-"));
+  const owner = { id: 1, login: "sam", type: "User" };
+  const at = "2026-01-01T00:00:00Z";
+  const issue = [{ id: 1, body: "/docket open", user: owner, created_at: at, updated_at: at }];
+  function inspect(labels: string[] | undefined, ...args: string[]) {
+    writeFileSync(join(cwd, "state.json"), JSON.stringify({
+      owner, issue, policy: "version: 1\nagents: {exclude_labels: [starter]}",
+      issueLabels: labels?.map(name => ({ name })),
+    }));
+    return JSON.parse(execFileSync(process.execPath, [resolve("dist/cli.js"), "inspect", "acme/project#42",
+      "--json", ...args], { cwd, encoding: "utf8", env: { PATH: cwd + ":" + process.env.PATH } }));
+  }
+  try {
+    writeFileSync(join(cwd, "gh"), readFileSync("tests/fixtures/github.cjs"), { mode: 0o755 });
+    const blocked = inspect(["Starter"], "--agent");
+    assert.equal(blocked.action, "STOP");
+    assert.match(blocked.reason, /manual work/);
+    assert.ok(blocked.reason.includes("https://github.com/acme/project/issues/42"));
+    assert.equal(inspect(["Starter"]).action, "START");
+    assert.equal(inspect(undefined, "--agent").action, "STOP");
+    assert.equal(inspect([], "--agent").action, "START");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 it("runs the packaged Action through opt-in, draft, review, revision and unlink", () => {
   const cwd = mkdtempSync(join(tmpdir(), "docket-events-"));
   const file = join(cwd, "state.json");

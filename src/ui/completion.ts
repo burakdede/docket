@@ -23,6 +23,7 @@ _docket_completions() {
 
   case "\${prev}" in
     --agent)
+      if [[ "\${COMP_WORDS[1]}" == inspect ]]; then return 0; fi
       COMPREPLY=( $(compgen -W "claude codex" -- "\${cur}") )
       return 0
       ;;
@@ -38,6 +39,9 @@ _docket_completions() {
       ;;
     verify)
       COMPREPLY=( $(compgen -W "--base --trust-project --evidence --trust-base-config --output --json --help" -- "\${cur}") )
+      ;;
+    inspect)
+      COMPREPLY=( $(compgen -W "--agent --format --json --help" -- "\${cur}") )
       ;;
     grab)
       COMPREPLY=( $(compgen -W "--no-wait --trust-project --agent --no-retry --max-turns --json --help" -- "\${cur}") )
@@ -89,6 +93,9 @@ _docket() {
         verify)
           _arguments '--base[Base git ref]:ref:' '--trust-project[Allow project commands]' '--evidence[Observation]:text:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
           ;;
+        inspect)
+          _arguments '--agent[Check assistance rules]' '--format[Output format]:format:(terminal markdown json)' '--json[Print JSON]'
+          ;;
         grab)
           _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
           ;;
@@ -120,6 +127,7 @@ complete -c docket -n '__fish_use_subcommand' -a 'release' -d 'Release a grant a
 complete -c docket -n '__fish_use_subcommand' -a 'clean' -d 'Remove all local cached worktrees'
 complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell completion script'
 
+complete -c docket -n '__fish_seen_subcommand_from inspect' -l agent -d 'Check assistance rules'
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
 complete -c docket -n '__fish_seen_subcommand_from verify grab resume' -l trust-project -d 'Allow project commands'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l evidence -r -d 'Observation'

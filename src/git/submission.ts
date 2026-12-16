@@ -5,7 +5,7 @@ import { z } from "zod";
 import { addEvidence, readEvidence } from "../core/evidence.js";
 import { runAllGates } from "../gate/runner.js";
 import { api } from "../github/read.js";
-import { coordinates, current, type Live } from "../github/work.js";
+import { coordinates, current, requireAgentAccess, type Live } from "../github/work.js";
 import { captureCandidate } from "./candidate.js";
 
 import { file, git, recordVerification, receipt, sha, workspace, type Context } from "./workspace.js";
@@ -13,6 +13,7 @@ import { file, git, recordVerification, receipt, sha, workspace, type Context } 
 export function verifyWorkspace(cwd: string, work: Context, opts: { trustProject?: boolean; evidence?: string },
   resolve = current) {
   const live = resolve(coordinates(work.issue));
+  if (live && work.agent) requireAgentAccess(live);
   if (!matches(work, live) || (work.pr && primary(coordinates(work.issue).repository, live).head !== work.pr.head)) {
     throw new Error("Refresh ownership and the brief with docket " + (work.pr ? "resume." : "grab."));
   }
@@ -65,6 +66,7 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
   const target = coordinates(work.issue);
   function refresh() {
     const live = services.current(target);
+    if (live && (work!.agent || saved.agent)) requireAgentAccess(live);
     if (!matches(work!, live) || !matches(saved, live) || saved.issue !== work!.issue ||
         saved.base !== work!.base || saved.agent !== work!.agent) throw new Error("Ownership or brief changed.");
     const meta = z.object({ sha }).parse(services.api(

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { current } from "../../src/github/work.js";
 import { recordVerification, remember } from "../../src/git/workspace.js";
 import { submit, verifyWorkspace } from "../../src/git/submission.js";
+import { evaluateAccess } from "../../src/core/policy.js";
 import { issueSchema } from "../../src/core/decision.js";
 
 it("publishes only the reviewed candidate and retains the template and user index", async () => {
@@ -23,7 +24,7 @@ it("publishes only the reviewed candidate and retains the template and user inde
     const work = { issue: "owner/repo#42", base: git("rev-parse", "HEAD"), actor: 1, repo: 2,
       revision: 1, digest: "brief", agent: "codex" as const };
     const live: NonNullable<ReturnType<typeof current>> = {
-      actor: { id: 1, login: "sam" }, branch: "main", heading: "Testing", digest: "brief",
+      agentAccess: { allowed: true }, actor: { id: 1, login: "sam" }, branch: "main", heading: "Testing", digest: "brief",
       scope: undefined, kind: "native", action: "START", url: "issue",
       facts: issueSchema.parse({ schema: "docket.issue/v1", issue: 42, mode: "select", repository_id: 2,
         revision: 1, state: "owned", holder_id: 1, holder_login: "sam", expires_at: null, primary_pr: null,
@@ -72,6 +73,12 @@ it("publishes only the reviewed candidate and retains the template and user inde
     remote = work.base;
     await assert.rejects(run(async () => { live.digest = "changed"; return true; }), /brief/);
     live.digest = work.digest;
+    const deny = () => { live.agentAccess = evaluateAccess(["starter"], "agent", ["starter"]); };
+    await assert.rejects(run(async () => { deny(); return true; }), /manual work/);
+    await assert.rejects(run(async () => true), /manual work/);
+    assert.throws(() => verifyWorkspace(cwd, work, {}, services.current), /manual work/);
+    assert.equal(readFileSync(path, "utf8"), "unstaged");
+    live.agentAccess = { allowed: true };
     assert.equal(pushed, "");
     assert.equal(await run(async () => true), "url");
     assert.equal(pushed, report.candidate_commit);
