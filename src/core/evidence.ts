@@ -30,18 +30,39 @@ function blockText(node: Nodes): string {
 function observations(node: Nodes): string[] {
   if (node.type === "listItem" && node.checked === false) return [];
   if (node.type === "list" || node.type === "listItem") return node.children.flatMap(observations);
-  const text = blockText(node).trim();
-  return text && !placeholder.test(text) ? [text] : [];
+  return blockText(node).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+const executionNote = /^(?:No local verification commands ran\.|Local verification commands passed: \d+)$/i;
+
+function assess(blocks: Nodes[]) {
+  const reports: string[] = [];
+  const limitations: string[] = [];
+  const executionNotes: string[] = [];
+  for (const line of blocks.flatMap(observations)) {
+    const text = line.replace(/^Agent observation\s*—\s*/i, "");
+    const raw = text.replace(/^Limitation:\s*/i, "").trim();
+    if (!raw || placeholder.test(raw)) continue;
+    if (executionNote.test(raw)) {
+      executionNotes.push(raw);
+      continue;
+    }
+    reports.push(line);
+    if (raw !== text || /\b(?:cannot|can't|could not|unable to|impossible to) (?:reproduce|run|test)/i.test(raw)) {
+      limitations.push(line);
+    }
+  }
+  return { reports, limitations, executionNotes };
+}
+
+/** Assess each answer before adding provenance or escaping Markdown for the draft. */
+export function agentStatements(answers: string[]) {
+  return answers.flatMap(answer => assess(markdown.parse(answer).children).reports);
 }
 
 /** Extract contributor statements only. No observation here can establish independent success. */
 export function readEvidence(body: string, heading = "Evidence") {
-  const blocks = section(body, heading)?.blocks ?? [];
-  const reports = blocks.flatMap(observations);
-  const limitations = reports.filter((text) =>
-    /\b(?:cannot|can't|could not|unable to|impossible to) (?:reproduce|run|test)|^limitation:/i.test(text)
-  );
-  return { reports, limitations };
+  return assess(section(body, heading)?.blocks ?? []);
 }
 
 /** Insert by source offset so existing checkboxes, sign-off and disclosure stay byte-for-byte intact. */

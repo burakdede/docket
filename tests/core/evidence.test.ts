@@ -27,6 +27,20 @@ describe("evidence", () => {
     assert.deepEqual(readEvidence("## Evidence\n- TODO\n- TBD").reports, []);
   });
 
+  it("assesses generated and manual reports alike without counting command summaries", () => {
+    for (const note of ["Local verification commands passed: 3", "No local verification commands ran."]) {
+      for (const raw of ["TODO", "Tests pass.", "TBD", "Count 0 → 2.", "I could not reproduce the bug."]) {
+        const manual = readEvidence("## Evidence\n" + raw);
+        const generated = readEvidence("## Evidence\nAgent observation — " + raw + "\n\n" + note);
+        assert.equal(generated.reports.length, manual.reports.length);
+        assert.equal(generated.limitations.length, manual.limitations.length);
+        assert.deepEqual(generated.executionNotes, [note]);
+
+      }
+      assert.deepEqual(readEvidence("## Evidence\nLimitation: TODO\n" + note).reports, []);
+    }
+  });
+
   it("keeps the actual observation beside a placeholder", () => {
     assert.deepEqual(readEvidence("## Evidence\n- TODO\n- count went from 0 to 2").reports,
       ["count went from 0 to 2"]);
@@ -38,6 +52,7 @@ describe("evidence", () => {
     assert.deepEqual(readEvidence(body, "Testing"), {
       reports: ["Parser returned 2 items", "Limitation: Linux only"],
       limitations: ["Limitation: Linux only"],
+      executionNotes: [],
     });
   });
 

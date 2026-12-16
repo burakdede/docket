@@ -159,6 +159,11 @@ it("reuses the review thread and separates reports, provider checks and human de
   const empty = updates.pop()!;
   assert.equal(empty.status, "author");
   assert.match(empty.body, /Report the requested observation or explain the limitation/);
+  for (const text of ["Tests pass.\n\nNo local verification commands ran.", "TODO\n\nLocal verification commands passed: 2"]) {
+    data.body = "## Evidence\nAgent observation — " + text;
+    project();
+    assert.equal(updates.pop()!.status, "author");
+  }
   data.body = "## Evidence\n- TODO\n- Could not reproduce on Linux.";
   project();
   const limited = updates.pop()!;
