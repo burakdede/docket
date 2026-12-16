@@ -50,6 +50,9 @@ it("publishes only the reviewed candidate and retains the template and user inde
     writeFileSync(join(cwd, "parser.test.ts"), "test");
     const report = verifyWorkspace(cwd, work, { evidence: "0 to 2" }, services.current);
     assert.equal(report.passed, true);
+    recordVerification(cwd, work, live.scope, { ...report, evidence: "TODO" });
+    await assert.rejects(run(async () => true), /observation/);
+    recordVerification(cwd, work, live.scope, report);
     live.contributions = { description: "human", ai_disclosure: "required" };
     const bodyFile = cwd + ".md";
     const custom = (body: string) => {

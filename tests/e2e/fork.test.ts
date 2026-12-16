@@ -91,6 +91,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     const preview = run(worktreePath, 6, "submit");
     assert.deepEqual(await local(worktreePath, 6, "submit"), preview);
     assert.equal(preview.draft.commit, report.candidate_commit);
+    assert.doesNotMatch(preview.evidence, /Assisted by/);
     assert.match(preview.summary, /new.txt/);
     assert.match(preview.summary, /No local commands ran/);
     assert.match(preview.summary, /No path scope configured/);

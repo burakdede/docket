@@ -120,8 +120,8 @@ export async function submit(cwd: string, opts: { template?: string; title?: str
     if (saved.agentDraft && (!saved.evidence || content === template)) {
       throw new DraftError("Provide your observation with docket verify --evidence.");
     }
-    const disclosure = saved.agent && !disclosureRequired ? "\n\nAssisted by " + saved.agent + "." : "";
-    body = link + newline.repeat(2) + content + disclosure;
+    const disclosure = saved.agent && !disclosureRequired ? "Assisted by " + saved.agent + "." : "";
+    body = [link, disclosure, content].filter(Boolean).join(newline.repeat(2));
   }
   let details, evidence;
   try {
