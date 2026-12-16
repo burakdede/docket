@@ -5,7 +5,7 @@ import { findCard } from "../core/card.js";
 import { describeIssue } from "../core/decision.js";
 import { replay, type Comment } from "../core/history.js";
 import { nativeGrant, resolveOwnership, type Pull } from "../core/ownership.js";
-import { parsePolicy } from "../core/policy.js";
+import { evaluateAccess, parsePolicy } from "../core/policy.js";
 import { relationships } from "./relationships.js";
 
 export function api(path: string, paginate = false): unknown {
@@ -132,11 +132,16 @@ export function githubReader(repository: string, request = api, links: Omit<Retu
         (confirmed && humans.length + 1 === current.assignees.length && !!delegate)),
       retired: invitation.retired || current.state === "closed", binding,
     });
+    const labels = current.labels?.map(label => label.name);
     const facts = describeIssue({
-      ...invitation, number, labels: current.labels?.map(label => label.name).filter(name => !name.startsWith("docket:")),
+      ...invitation, number, labels: labels?.filter(name => !name.startsWith("docket:")),
       repositoryId: meta.id, ownership, pulls, observedAt,
     });
-    return { repository, claimHours: policy.self_claim_hours, facts, invitation, comments, pulls, ownership, mayManage, throughClaim: previous?.through_claim ?? 0 };
+    return {
+      repository, claimHours: policy.self_claim_hours, facts, invitation, comments, pulls, ownership, mayManage,
+      throughClaim: previous?.through_claim ?? 0, contributions: policy.contributions,
+      agentAccess: evaluateAccess(labels, "agent", policy.agents.exclude_labels),
+    };
   }
 
   return { inspect, policy, defaultBranch: meta.default_branch, managedIssues: links.managedIssues };

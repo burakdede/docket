@@ -51,7 +51,7 @@ Upgrade the writer, CLI and skills before enabling these settings. Older readers
 
 Each example stands alone. To combine them, keep one `version` and group both contribution fields under one `contributions` key.
 
-Reserve labels for manual work. Matching uses the whole label, ignoring case and surrounding spaces. Missing labels stop assisted work only when exclusions exist.
+Reserve labels for manual work. Matching uses the whole label, ignoring case and surrounding spaces. Missing label data stops assisted work only when exclusions exist. The invitation shows the rules above the claim instructions. Adding a protected label hides the agent handoff without taking away manual work. Removing it restores the handoff if no other exclusion applies. Run the Docket workflow manually to refresh a missed update. [Preview an invitation with all three rules](./invitation_rules.png).
 
 ```yaml
 version: 1

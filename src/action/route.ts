@@ -6,6 +6,8 @@ const number = z.int().positive();
 const item = z.object({ number });
 const event = z.object({
   repository: z.object({ full_name: z.string(), private: z.literal(false), default_branch: z.string() }),
+  action: z.string().optional(),
+  label: z.object({ name: z.string(), description: z.string().nullish() }).nullish(),
   issue: item.extend({ pull_request: z.object({}).optional() }).optional(),
   pull_request: item.optional(),
   check_run: z.object({ pull_requests: z.array(item) }).optional(),
@@ -26,6 +28,8 @@ export function route(name: string, repository: string, payload: unknown, target
   let issues: number[] = [];
   if (name === "issues" || name === "issue_comment") {
     if (!issue) throw new Error("Missing issue");
+    if (name === "issues" && (data.action === "labeled" || data.action === "unlabeled") &&
+        data.label?.name.startsWith("docket:") && data.label.description === "Managed by Docket") return [];
     issues = issue.pull_request ? targets.linkedIssues(issue.number) : [issue.number];
   } else if (name === "pull_request_target") {
     if (!pr) throw new Error("Missing pull request");

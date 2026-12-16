@@ -25,6 +25,15 @@ describe("Action routing", () => {
     assert.deepEqual(resolve("pull_request_target", { pull_request: { number: 1 } }), []);
   });
 
+  it("refreshes project label changes but ignores Docket status churn", () => {
+    for (const action of ["labeled", "unlabeled"]) {
+      const change = { issue, action };
+      assert.deepEqual(resolve("issues", { ...change, label: { name: "starter" } }), [42]);
+      assert.deepEqual(resolve("issues", { ...change, label: { name: "docket:owned", description: "Managed by Docket" } }), []);
+      assert.deepEqual(resolve("issues", change), [42]);
+    }
+  });
+
   it("only refreshes the managed set on repair or default branch changes", () => {
     assert.deepEqual(resolve("schedule", {}), [17, 42]);
     assert.deepEqual(resolve("workflow_dispatch", {}), [17, 42]);
