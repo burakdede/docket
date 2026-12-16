@@ -6,14 +6,24 @@ For a GitHub-only setup, copy [the signal](../.github/workflows/docket_signal.ym
 
 For the CLI, install Git, Node.js 24 or newer and [GitHub CLI](https://cli.github.com/). Use the scoped package. The unscoped `docket` package belongs to another project.
 
+Build the 0.2.0 candidate from a reviewed Docket checkout while release checks are pending. This uses a local tarball. You can omit the global install and use a temporary npm prefix for evaluation.
+
 ```sh
-npm install --global @burakdede/docket@0.0.1
+npm ci --ignore-scripts
+npm run build
+npm pack
+npm install --global ./burakdede-docket-0.2.0.tgz
 docket --version
 ```
 
-Alternatively, download the tarball and checksums from [the GitHub release](https://github.com/burakdede/docket/releases/tag/v0.0.1). From the download directory, run `shasum -a 256 -c SHA256SUMS`, then `npm install --global ./burakdede-docket-0.0.1.tgz`.
+Expect `0.2.0`. Sign in with `gh auth login` for GitHub reads. You can now [try the demo](../README.md#try-the-cli-on-a-live-issue).
 
-Expect `0.0.1`. Sign in with `gh auth login` for GitHub reads. You can now [try the demo](../README.md#try-the-cli-on-a-live-issue).
+### Upgrade from 0.0.1
+
+1. Keep your current policy. Save the two workflow files and skill pins. In the target project run `docket init --dry-run`. Differences are expected. The installer refuses to overwrite a customized workflow.
+2. Review [the exact writer diff](./upgrade_0_2_0.patch). For an unchanged 0.0.1 install, download the patch and run `git apply --check upgrade_0_2_0.patch` before `git apply upgrade_0_2_0.patch`. Otherwise port the label events, loop guard and both identical writer pins by hand. Preserve your CI workflow names, permissions and queue. Leave the signal unchanged.
+3. Review the workflow PR, upgrade both [skills](./agents.md) and CLI users, then run **Actions → Docket → Run workflow** on the default branch. Confirm existing owners, primary PRs and branches. Placeholder-only evidence now needs a concrete observation or limitation. Existing manual work can continue on GitHub.
+4. Only then enable [optional rules](./invitations.md#contribution-rules-for-v020). Older readers reject unknown keys. If an active brief changes, repeat the original `/docket open` with its scope and terms. Ask its holder to review and post `/docket accept`. Confirm the same PR before resuming. For recovery follow [rollback](./rollback.md).
 
 ### Enable Docket in your project
 

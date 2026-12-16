@@ -18,7 +18,7 @@ describe("CLI distribution", () => {
       });
       const executable = join(dir, "node_modules/.bin/docket");
       const version = execFileSync(executable, ["--version"], { cwd: dir, encoding: "utf8" });
-      assert.equal(version.trim(), "0.0.1");
+      assert.equal(version.trim(), "0.2.0");
       const manifest = join(dir, "node_modules/@burakdede/docket/package.json");
       const pkg = JSON.parse(readFileSync(manifest, "utf8"));
       assert.equal(pkg.name, "@burakdede/docket");
