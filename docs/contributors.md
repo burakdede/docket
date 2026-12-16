@@ -33,6 +33,8 @@ Before requesting review, reproduce the problem where possible. Keep the patch f
 
 > With one edited file and one untracked test, the count changed from 0 to 2. The index tree stayed identical. I verified this on macOS and haven’t tried Linux.
 
+One specific result is enough. Docket ignores placeholder bullets and bare statements such as “Tests pass.” A limitation such as “Could not reproduce because the fixture requires macOS” can still go to review.
+
 Link the test or run. State what prevented reproduction if needed. Follow the project’s disclosure and sign-off requirements. Review the full patch before publishing.
 
 If an agent drafted the evidence, [confirm the observation](./commands.md#confirm-an-agents-evidence) before publishing.
