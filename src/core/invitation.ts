@@ -84,7 +84,13 @@ export function buildBrief(
     evidence: fields.get("Evidence") ?? "Show the behavior before and after the change.",
     review: fields.get("Review") ?? null,
   };
-  const selected = { ...policy, scopes: scope ? { [scope]: policy.scopes[scope] } : {} };
+  // Omit default additions so upgrades preserve existing invitation hashes.
+  const { agents, contributions, ...original } = policy;
+  const selected = {
+    ...original, scopes: scope ? { [scope]: policy.scopes[scope] } : {},
+    ...(agents.exclude_labels.length && { agents }),
+    ...((contributions.description === "human" || contributions.ai_disclosure === "required") && { contributions }),
+  };
   const digest = createHash("sha256").update(JSON.stringify([brief, selected])).digest("hex");
   return { ...brief, digest };
 }

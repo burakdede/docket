@@ -38,7 +38,7 @@ Docket carries that request into [PR #3](https://github.com/burakdede/docket-dem
 **Get help on the issues you want fixed, with the evidence you need to review them.**
 
 1. **Install once.** Copy [docket_signal.yml](./.github/workflows/docket_signal.yml) and [docket.yml](./.github/workflows/docket.yml) into `.github/workflows/`, or run [`docket init`](./docs/maintainers.md#install). Review the [permissions and security model](./docs/architecture.md) and merge both files.
-2. **Invite help.** Comment `/docket open` on an existing issue and assign a contributor in GitHub. Use `/docket open self` to let someone claim it for 72 hours by default. [Add acceptance criteria or limits](./docs/invitations.md) when the issue needs more detail.
+2. **Invite help.** Comment `/docket open` on an existing issue and assign a contributor in GitHub. Use `/docket open self` to let someone claim it for 72 hours by default. [Add acceptance criteria or limits](./docs/invitations.md) when the issue needs more detail. See [optional contribution rules](./docs/invitations.md#contribution-rules-for-v020) before enabling v0.2.0 settings.
 3. **Review when ready.** Search GitHub for `is:pr is:open label:"docket:review"`. Review and merge as usual.
 
 Start with one issue. Docket runs in your public repository through GitHub Actions. Keep your CI, templates and merge rules. You need no hosted service, database, Docket account or AI API key.

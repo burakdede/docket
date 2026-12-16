@@ -1,3 +1,4 @@
+import { PolicyError } from "../core/policy.js";
 import { appendFileSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { parseCommand } from "../core/invitation.js";
@@ -44,6 +45,7 @@ try {
   }
 } catch (error) {
   if (error instanceof WriteError) console.error(error.message);
-  console.error("Could not confirm GitHub state. Check permissions, label ownership and configuration before retrying.");
+  if (error instanceof PolicyError) console.error(error.message);
+  else console.error("Could not confirm GitHub state. Check permissions, label ownership and configuration before retrying.");
   process.exitCode = 1;
 }

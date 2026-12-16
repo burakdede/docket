@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildBrief, parseCommand } from "../../src/core/invitation.js";
-import { parsePolicy, refreshPolicy } from "../../src/core/policy.js";
+import { evaluateAccess, parsePolicy, refreshPolicy } from "../../src/core/policy.js";
 
 function command(body: string) {
   return parseCommand("created", "User", body);
@@ -62,11 +62,50 @@ describe("invitation commands", () => {
 });
 
 describe("repository policy", () => {
+  it("keeps the original 0.0.1 invitation hashes until a rule changes", () => {
+    const original = "c1eed428c1499e9782ea383d4cb495061f9cb260ba4062a9f03e82bff5e370f5";
+    assert.equal(brief("/docket open", issue, parsePolicy()).digest, original);
+    assert.equal(brief("/docket open scope=cli").digest,
+      "cbc730811ee5b7ab7d176579fdf458820456d4bea226169f93e18de09ff3668a");
+    const defaults = parsePolicy("version: 1\nagents: {}\ncontributions: {description: standard}");
+    assert.equal(brief("/docket open", issue, defaults).digest, original);
+    for (const rule of ["agents: {exclude_labels: [starter]}", "contributions: {description: human}",
+      "contributions: {ai_disclosure: required}"]) {
+      assert.notEqual(brief("/docket open", issue, parsePolicy("version: 1\n" + rule)).digest, original);
+    }
+  });
+
+  it("validates optional sections independently and reports the affected setting", () => {
+    const combined = parsePolicy("version: 1\nagents: {exclude_labels: [' Starter ']}\n" +
+      "contributions: {description: human, ai_disclosure: required}");
+    assert.deepEqual(combined.agents.exclude_labels, ["Starter"]);
+    assert.deepEqual(combined.contributions, { description: "human", ai_disclosure: "required" });
+    for (const invalid of ["agents: {exclude_labels: [' ']}", "agents: {exclude_labels: starter}",
+      "agents: {exclude: []}", "agents: null", "contributions: [human]", "contributions: {unknown: true}",
+      "contributions: {description: generated}", "contributions: {ai_disclosure: always}"]) {
+      const result = refreshPolicy("version: 1\n" + invalid, policy);
+      assert.equal(result.valid, false);
+      if (!result.valid) assert.ok(result.reason.includes(invalid.split(":")[0]!));
+    }
+  });
+
+  it("restricts only assisted work and matches complete labels", () => {
+    const excluded = [" Good First Issue ", "starter"];
+    assert.equal(evaluateAccess(["bug", "good FIRST issue "], "agent", excluded).allowed, false);
+    assert.equal(evaluateAccess(["starter"], "manual", excluded).allowed, true);
+    assert.equal(evaluateAccess(["starter kit"], "agent", excluded).allowed, true);
+    assert.equal(evaluateAccess(undefined, "agent", excluded).allowed, false);
+    assert.equal(evaluateAccess(undefined, "manual", excluded).allowed, true);
+    assert.equal(evaluateAccess(undefined, "agent", []).allowed, true);
+    assert.equal(evaluateAccess([], "agent", excluded).allowed, true);
+  });
+
   it("requires no committed file and suspends decisions on invalid updates", () => {
     const defaults = parsePolicy();
     assert.deepEqual(defaults, {
       version: 1, self_claim_hours: 72, max_self_claims_per_user: 1,
       evidence_heading: "Evidence", scopes: {}, checks: [],
+      agents: { exclude_labels: [] }, contributions: { description: "standard", ai_disclosure: "project" },
     });
     assert.deepEqual(refreshPolicy(undefined), { valid: true, policy: defaults });
     for (const line of ["version: 1", "unknown: true", "self_claim_hours: 23", "self_claim_hours: 337",

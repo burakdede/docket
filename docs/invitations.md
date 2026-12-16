@@ -45,6 +45,38 @@ Set `self_claim_hours` from 24 to 336 and `max_self_claims_per_user` from 1 to 5
 
 An invalid update suspends decisions. The last valid policy remains available for display. A changed brief needs a fresh invitation and the holder’s acceptance.
 
+### Contribution rules for v0.2.0
+
+Upgrade the writer, CLI and skills before enabling these settings. Older readers reject new keys. Remove the additions before rollback. No changes are needed to keep the current defaults.
+
+Each example stands alone. To combine them, keep one `version` and group both contribution fields under one `contributions` key.
+
+Reserve labels for manual work. Matching uses the whole label, ignoring case and surrounding spaces. Missing labels stop assisted work only when exclusions exist.
+
+```yaml
+version: 1
+agents:
+  exclude_labels: ["good first issue", mentorship]
+```
+
+Ask contributors to write their own description instead of using the standard draft.
+
+```yaml
+version: 1
+contributions:
+  description: human
+```
+
+Remind every contributor to follow the project’s disclosure template. The default leaves disclosure to the project. Docket never infers who wrote a change or checks a box on someone’s behalf.
+
+```yaml
+version: 1
+contributions:
+  ai_disclosure: required
+```
+
+See the [policy decision](./adr/0006-contribution-policy.md) for compatibility and ownership rules.
+
 ## Review evidence
 
 Use `## Evidence` by default. To reuse a different heading, set `evidence_heading` to its exact text. Report what changed, link the run and state any limitations. An unchecked box or placeholder leaves the request open. [Template handling](./adr/0001-preserve-pr-templates.md) preserves the author’s sign-off.
