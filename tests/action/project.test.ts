@@ -119,6 +119,18 @@ it("reuses the review thread and separates reports, provider checks and human de
   assert.match(updates[0]!.body, /Wait five seconds/);
   assert.match(updates[0]!.body, /CI not evaluated/);
   data.draft = false;
+  data.body = "## Evidence\n- TODO\n- TBD";
+  project();
+  const empty = updates.pop()!;
+  assert.equal(empty.status, "author");
+  assert.match(empty.body, /Report the requested observation or explain the limitation/);
+  data.body = "## Evidence\n- TODO\n- Could not reproduce on Linux.";
+  project();
+  const limited = updates.pop()!;
+  assert.equal(limited.status, "review");
+  assert.match(limited.body, /Could not reproduce on Linux/);
+  assert.match(limited.body, /limitations/);
+  assert.doesNotMatch(limited.body, /TODO/);
   data.body = "## Evidence\nCount 0 to 2 @team";
   const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
   project(policy);

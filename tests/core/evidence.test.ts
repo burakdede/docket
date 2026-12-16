@@ -23,6 +23,24 @@ describe("evidence", () => {
     assert.equal(readEvidence(addEvidence(body, "Count now 2")).reports[0], "Count now 2");
   });
 
+  it("rejects a list containing only placeholders", () => {
+    assert.deepEqual(readEvidence("## Evidence\n- TODO\n- TBD").reports, []);
+  });
+
+  it("keeps the actual observation beside a placeholder", () => {
+    assert.deepEqual(readEvidence("## Evidence\n- TODO\n- count went from 0 to 2").reports,
+      ["count went from 0 to 2"]);
+  });
+
+  it("requires detail while retaining specific results and limitations", () => {
+    const body = "## Testing\nTests pass.\n\n- All tests passed!\n- TODO\n  - TBD\n" +
+      "- [x] [Parser](https://example.org/run) returned 2 items\n- Limitation: Linux only";
+    assert.deepEqual(readEvidence(body, "Testing"), {
+      reports: ["Parser returned 2 items", "Limitation: Linux only"],
+      limitations: ["Limitation: Linux only"],
+    });
+  });
+
   it("keeps claims and limitations distinct from observed checks", () => {
     const body = addEvidence("", "Agent reports all tests passed.\n\n### Limits\nCould not reproduce on Linux.");
     const result = readEvidence(body);

@@ -5,7 +5,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 
 const markdown = unified().use(remarkParse).use(remarkGfm);
-const placeholder = /^(?:tbd|todo|n\/?a|none|pending|fill (?:this )?in|insert (?:evidence|results) here|\[.*?\]|[.\s…-]+)[.!]?$/i;
+const placeholder = /^(?:tbd|todo|(?:all\s+)?tests\s+pass(?:ed)?|n\/?a|none|pending|fill (?:this )?in|insert (?:evidence|results) here|\[.*?\]|[.\s…-]+)[.!]?$/i;
 
 function section(body: string, heading: string) {
   const blocks = markdown.parse(body).children;
@@ -20,19 +20,24 @@ function section(body: string, heading: string) {
   return { offset: start.position!.end.offset!, blocks: end === -1 ? rest : rest.slice(0, end) };
 }
 
-function observation(node: Nodes): string {
-  if (node.type === "listItem" && node.checked === false) return "";
+function blockText(node: Nodes): string {
   if (node.type === "html" || node.type === "heading" || node.type === "blockquote" ||
       node.type === "delete" || node.type === "definition") return "";
-  if ("children" in node) return node.children.map(observation).join(node.type === "paragraph" ? "" : " ");
+  if ("children" in node) return node.children.map(blockText).join(node.type === "paragraph" ? "" : " ");
   return toString(node, { includeHtml: false });
+}
+
+function observations(node: Nodes): string[] {
+  if (node.type === "listItem" && node.checked === false) return [];
+  if (node.type === "list" || node.type === "listItem") return node.children.flatMap(observations);
+  const text = blockText(node).trim();
+  return text && !placeholder.test(text) ? [text] : [];
 }
 
 /** Extract contributor statements only. No observation here can establish independent success. */
 export function readEvidence(body: string, heading = "Evidence") {
   const blocks = section(body, heading)?.blocks ?? [];
-  const reports = blocks.map(observation).map((text) => text.trim())
-    .filter((text) => text && !placeholder.test(text));
+  const reports = blocks.flatMap(observations);
   const limitations = reports.filter((text) =>
     /\b(?:cannot|can't|could not|unable to|impossible to) (?:reproduce|run|test)|^limitation:/i.test(text)
   );
