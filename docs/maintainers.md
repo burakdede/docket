@@ -4,7 +4,9 @@
 
 For a GitHub-only setup, copy [the signal](../.github/workflows/docket_signal.yml) and [the writer](../.github/workflows/docket.yml) into `.github/workflows/` and review them together. You can skip the CLI. If you require GitHub Actions checks, [add the parent workflow names](./invitations.md#refresh-after-ci) to the writer before merging. Otherwise PRs can stay in `docket:checking` after CI finishes.
 
-For the CLI, install Git, Node.js 24 or newer and [GitHub CLI](https://cli.github.com/). Use the scoped package. The unscoped `docket` package belongs to another project.
+### Install the optional CLI
+
+Install Git, Node.js 24 or newer and [GitHub CLI](https://cli.github.com/). Use the scoped package. The unscoped `docket` package belongs to another project.
 
 Build the 0.2.0 candidate from a reviewed Docket checkout while release checks are pending. This uses a local tarball. You can omit the global install and use a temporary npm prefix for evaluation.
 
