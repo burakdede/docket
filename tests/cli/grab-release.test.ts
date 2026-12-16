@@ -187,6 +187,25 @@ it("never claims on resume or trusts a different author, fork or base", async ()
   }
 });
 
+it("asks once for concrete agent evidence and accepts a limitation alone", async () => {
+  const { deps, calls } = fixture();
+  let attempts = 0;
+  deps.runAgent = () => ({ version: "1", report: {
+    result: "done", observations: ["TODO", "Tests pass."], checks: [],
+    limitations: ++attempts === 1 ? ["TBD"] : ["Could not reproduce on Linux."],
+  } });
+  const result = await executeWork(input, false, opts, deps);
+  assert.equal(attempts, 2);
+  assert.match(calls[2]!, /observed behavior/);
+  assert.partialDeepStrictEqual(result, { report: {
+    evidence: "Limitation: Could not reproduce on Linux.\n\nNo local verification commands ran.",
+  } });
+  attempts = 0;
+  const empty = await executeWork(input, false, { ...opts, retry: false }, deps);
+  assert.equal(attempts, 1);
+  assert.match(empty.message, /verify --evidence/);
+});
+
 it("drafts only reported observations and counts the checks Docket actually ran", async () => {
   const { deps } = fixture();
   const pass = deps.runAllGates;

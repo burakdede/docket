@@ -73,7 +73,7 @@ Use `--no-wait` to return immediately after requesting the claim. If exit 5 repo
 
 Already in an agent session? Use `docket grab owner/repo#42 --assisted` or `docket resume owner/repo#42 --assisted`. This records assistance locally so later checks still apply after reopening. It starts no client and grants no trust to run project commands. Use `--assisted` and `--agent` separately. Recheck with `inspect --agent` before editing.
 
-Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. By default, Docket requests one correction after a failed verification command. Add `--no-retry` to skip it on `grab` or `resume`. Review the patch yourself. Grab never pushes a branch or opens a PR.
+Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. By default, Docket requests at most one correction for a failed verification command or a placeholder-only agent report. Add `--no-retry` to skip it on `grab` or `resume`. Review the patch yourself. Grab never pushes a branch or opens a PR.
 
 ## `docket resume`
 
@@ -136,6 +136,6 @@ Use `docket submit --json` for the patch and proposed draft without publishing. 
 
 ### Confirm an agent’s evidence
 
-After a successful `grab --agent` run, Docket drafts evidence from the agent’s observations and limitations. It counts only local commands Docket ran successfully. Review the observation against the test. In `docket submit`, press **E** to confirm the evidence, then **S** to publish. Press **Q** to leave without sending anything.
+After a successful `grab --agent` run, Docket drafts evidence from the agent’s observations and limitations. A command count is an execution note. It cannot satisfy the evidence request. A specific limitation can. Review the observation against the test. In `docket submit`, press **E** to confirm the evidence, then **S** to publish. Press **Q** to leave without sending anything.
 
 If the observation is missing or wrong, run `docket verify --evidence "your observation"` with the actual result. Add `--trust-project` again to run project commands. Reverify after any edit. On a resumed PR, review and add the evidence to the existing PR yourself.

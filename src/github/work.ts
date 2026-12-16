@@ -4,6 +4,7 @@ import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { AgentFailure, compileTaskPrompt, runAgent, type SupportedAgent } from "../agent/adapters.js";
 import { markdownBrief, nextAction } from "../core/decision.js";
+import { agentStatements } from "../core/evidence.js";
 import { gateConfigAt, runAllGates } from "../gate/runner.js";
 import { git, recordVerification, remember, type Context } from "../git/workspace.js";
 import { prepareIssueWorktree } from "../git/worktree.js";
@@ -167,25 +168,29 @@ function assist(target: Target, live: Live, cwd: string, work: Context, message:
     if (!stillCurrent()) return changed;
     const report = deps.runAllGates({ baseRef, trustBaseConfig: true, trustProject: true,
       cwd, revision: live.facts.revision });
-    const observation = result.report.observations.map(line => line.trim()).filter(Boolean).join(" ");
-    if (observation) {
+    const observations = agentStatements(result.report.observations);
+    const limitations = agentStatements(result.report.limitations);
+    if (observations.length || limitations.length) {
       const checks = report.command_results.filter(check => check.exit_code === 0).length;
       const lines = [
-        "Agent observation — " + observation,
-        ...result.report.limitations.map(text => "Limitation: " + text),
+        ...observations.map(text => "Agent observation — " + text),
+        ...limitations.map(text => "Limitation: " + text),
         checks ? "Local verification commands passed: " + checks : "No local verification commands ran.",
       ];
       report.evidence = lines.map(line => line.replace(/\s+/g, " ").replace(/[\\`*_{}[\]()<>!#|~@]/g, "\\$&")).join("\n\n");
     }
     const verified = deps.recordVerification(cwd, work, live.scope, report, true);
-    if (verified.passed || !retry || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
+    const placeholderOnly = !verified.evidence && result.report.observations.length + result.report.limitations.length > 0;
+    if ((verified.passed && !placeholderOnly) || !retry || attempt || report.violations.some((v) => v.rule !== "verification_command_failed")) {
       const next = !verified.passed ? "Resolve the verification failures before continuing."
         : !verified.evidence ? "Add an observation with docket verify --evidence."
         : pr ? "Review the evidence and update the existing PR." : "Review the diff and confirm the evidence with docket submit.";
       return { code: verified.passed ? 0 : 4, message: message + "\n" + next,
         agent: result, report: verified, worktreePath: cwd };
     }
-    feedback = report.violations.map((v) => v.rule).join(", ");
+    feedback = verified.passed
+      ? "Report the observed behavior or explain what prevented verification. Do not edit the patch."
+      : report.violations.map((v) => v.rule).join(", ");
   }
   throw new Error("No attempt");
 }

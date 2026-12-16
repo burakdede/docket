@@ -101,6 +101,11 @@ it("publishes only the reviewed candidate and retains the template and user inde
       rmSync(bodyFile, { force: true });
     }
     live.contributions = { description: "standard", ai_disclosure: "project" };
+    recordVerification(cwd, work, live.scope, {
+      ...report, evidence: "Agent observation — TODO\n\nLocal verification commands passed: 2",
+    }, true);
+    await assert.rejects(run(async () => true), /observation or limitation/);
+    assert.equal(pushed, "");
     recordVerification(cwd, work, live.scope, { ...report, evidence: "Agent observation — 0 to 2" }, true);
     await run(async preview => {
       assert.equal(preview.evidenceDraft, "Agent observation — 0 to 2");
