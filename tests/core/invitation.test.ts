@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildBrief, parseCommand } from "../../src/core/invitation.js";
@@ -124,4 +125,18 @@ it("revisions each acceptance criterion and preserves their order", () => {
   assert.notEqual(original.digest, brief(request.replace("five", "ten")).digest);
   assert.deepEqual(original.acceptance, ["Wait five seconds", "Keep the retry limit"]);
   assert.equal(Object.hasOwn(brief("/docket open"), "acceptance"), false);
+});
+
+it("parses the maintainer skill's manual reproduction invitation with an excluded label", () => {
+  const skill = readFileSync("skills/docket-maintainer/SKILL.md", "utf8");
+  const config = parsePolicy("version: 1\nagents: {exclude_labels: [starter]}");
+  assert.equal(evaluateAccess(["starter"], "manual", config.agents.exclude_labels).allowed, true);
+  assert.throws(() => brief("/docket open\nPlease reproduce the display glitch manually."), /brief field/);
+  const examples = [...skill.matchAll(/```[^\n]*\n(\/docket open[^\x60]+)```/g)];
+  const invitations = examples.map(match => brief(match[1]!, issue, config));
+  const reproduction = invitations.find(item => /issue comment/i.test(item.evidence));
+  assert.ok(reproduction);
+  assert.match(reproduction.evidence, /versions/);
+  assert.match(reproduction.evidence, /limitations/);
+  assert.match(reproduction.exclude.join(" "), /pull request/i);
 });
