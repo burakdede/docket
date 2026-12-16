@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { assessChecks, reviewComparison, reviewQueue, type ReviewFacts } from "../../src/core/review.js";
+import { assessChecks } from "../../src/github/review.js";
+import { reviewComparison, reviewQueue, type ReviewFacts } from "../../src/core/review.js";
 
 const required = [{ name: "test", app_id: 1 }];
 const green = {
@@ -62,4 +63,25 @@ describe("review queue", () => {
       url: "compare", text: "Compare before to after",
     });
   });
+});
+
+it("escalates an overdue blocked check before asking the author to finish a draft", () => {
+  const result = evaluate({ draft: true, waitingMs: 1800000, checks: [{ name: "test", signal: "blocked" }] });
+  assert.equal(result.queue, "attention");
+  assert.match(result.reasons.join(" "), /test is blocked/);
+});
+
+it("matches an opaque-ID host without exposing provider identity to the queue", () => {
+  const fake = { issuer: "build-service", revision: "new", name: "test", passed: true };
+  const host = (revision: string) => evaluate({ checks: [{
+    name: fake.name, signal: fake.issuer === "build-service" && fake.revision === revision && fake.passed
+      ? "passed" : "missing",
+  }] });
+  for (const revision of ["new", "next"]) {
+    const actual = evaluate({ checks: assessChecks(required, revision, [green]) });
+    const expected = host(revision);
+    assert.deepEqual({ ...actual, checks: actual.checks.map(({ name, signal }) => ({ name, signal })) }, expected);
+    assert.equal(actual.nextActor, revision === "new" ? "reviewer" : "provider");
+    assert.deepEqual(actual.report, { source: "contributor", freshness: "unknown" });
+  }
 });

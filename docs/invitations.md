@@ -107,7 +107,7 @@ Only `START` and `RESUME` permit work after a user request. `ASK` means request 
 
 ## Refresh after CI
 
-For checks produced by GitHub Actions, add the exact CI workflow name alongside `Docket PR signal` under `on.workflow_run.workflows` in the generated Docket workflow. Keep the writer itself out of this list. Each completion triggers a fresh check of the PR head. A missing check moves to attention on the first refresh at least 30 minutes after Docket saw that head.
+For checks produced by GitHub Actions, add the exact CI workflow name alongside `Docket PR signal` under `on.workflow_run.workflows` in the generated Docket workflow. Keep the writer itself out of this list. Each completion triggers a fresh check of the PR head. A missing or blocked check moves to maintainer attention on the first refresh at least 30 minutes after Docket saw that head, even for a draft. A queued or running check can keep waiting. Unavailable file lists need maintainer attention immediately. Contributor reports never substitute for a check.
 
 ## Temporary claims
 

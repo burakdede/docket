@@ -4,8 +4,9 @@ import { findCard, marker } from "../core/card.js";
 import { readEvidence } from "../core/evidence.js";
 import type { Pull } from "../core/ownership.js";
 import type { Policy } from "../core/policy.js";
-import { assessChecks, reviewComparison, reviewQueue, type CheckRun } from "../core/review.js";
+import { reviewComparison, reviewQueue } from "../core/review.js";
 import { inspectScope } from "../core/scope.js";
+import { currentChecks, outstandingReviews } from "../github/review.js";
 import { api, commentSchema } from "../github/read.js";
 import { cardMetadata, type publisher, type Snapshot } from "./project.js";
 
@@ -16,13 +17,6 @@ function plain(value: string) {
 const id = z.int().positive();
 const time = z.iso.datetime();
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
-const checkPage = z.object({
-  total_count: z.int().nonnegative(),
-  check_runs: z.array(z.object({
-    id, name: z.string(), app: z.object({ id }), head_sha: sha, status: z.string(),
-    conclusion: z.string().nullable(), html_url: z.url(),
-  })),
-});
 const review = z.object({
   user: z.object({ id }), state: z.string(), submitted_at: time, commit_id: sha.nullable(),
 });
@@ -38,22 +32,6 @@ const details = z.object({
   created_at: time, draft: z.boolean(), state: z.string(),
 });
 
-export function latestChecks(root: string, head: string, read = api): CheckRun[] {
-  const runs: CheckRun[] = [];
-  for (let page = 1; ; page++) {
-    const path = `${root}/commits/${head}/check-runs?filter=latest&per_page=100&page=${page}`;
-    const data = checkPage.parse(read(path));
-    for (const run of data.check_runs) {
-      runs.push({
-        id: run.id, appId: run.app.id, name: run.name, status: run.status, conclusion: run.conclusion,
-        sha: run.head_sha, url: run.html_url,
-      });
-    }
-    if (runs.length === data.total_count) return runs;
-    if (!data.check_runs.length || runs.length > data.total_count) throw new Error("Incomplete checks");
-  }
-}
-
 export function projectReview(
   repository: string,
   snapshot: Snapshot,
@@ -61,6 +39,7 @@ export function projectReview(
   policy: Policy,
   publish: ReturnType<typeof publisher>,
   read = api,
+  now = Date.now(),
 ) {
   const root = `repos/${repository}`;
   const path = `${root}/pulls/${pr.number}`;
@@ -77,26 +56,29 @@ export function projectReview(
   const data = details.parse(read(path));
   if (data.id !== pr.id || data.state !== "open") throw new Error("PR changed during review");
   const head = data.head.sha;
-  const now = Date.now();
   const prior = previous?.data;
   const since = prior?.head_sha === head && prior.contract_hash === metadata.contract_hash &&
     prior.head_since && Date.parse(prior.head_since) <= now ? prior.head_since : new Date(now).toISOString();
   const prefix = marker({ ...metadata, head_sha: head, head_since: since });
-  const files = data.changed_files > 3000 ? [] : z.array(file).parse(read(`${path}/files?per_page=100`, true));
-  const paths = inspectScope(files, data.changed_files, true, facts.scope ? policy.scopes[facts.scope] : undefined);
-  const reviews = z.array(review).parse(read(`${path}/reviews?per_page=100`, true));
-  const latest = new Map<number, z.infer<typeof review>>();
-  for (const item of reviews) {
-    if (["CHANGES_REQUESTED", "APPROVED", "DISMISSED"].includes(item.state)) latest.set(item.user.id, item);
+  let files: z.infer<typeof file>[] = [];
+  let complete = data.changed_files <= 3000;
+  if (complete) {
+    try {
+      files = z.array(file).parse(read(`${path}/files?per_page=100`, true));
+    } catch {
+      complete = false;
+    }
   }
-  const outstanding = [...latest.values()].filter((item) => item.state === "CHANGES_REQUESTED");
+  const paths = inspectScope(files, data.changed_files, complete, facts.scope ? policy.scopes[facts.scope] : undefined);
+  const reviews = z.array(review).parse(read(`${path}/reviews?per_page=100`, true));
+  const outstanding = outstandingReviews(reviews);
   const ready = comments.findLast((entry) => entry.user.type === "User" && entry.created_at === entry.updated_at &&
     parseCommand("created", entry.user.type, entry.body)?.kind === "ready" &&
     (entry.user.id === pr.authorId || entry.user.id === facts.holder_id || snapshot.mayManage(entry.user)));
   const requested = new Set(data.requested_reviewers.map(user => user.id));
   const requestedChanges = outstanding.some(item =>
     !requested.has(item.user.id) && (!ready || item.submitted_at >= ready.created_at));
-  const checks = assessChecks(policy.checks, head, policy.checks.length ? latestChecks(root, head, read) : []);
+  const checks = currentChecks(root, head, policy.checks, read);
   const attention: string[] = [];
   if (facts.state === "changed" || facts.state === "attention") attention.push(facts.reason);
   if (!pr.supported) attention.push("Confirm the closing issue and target branch");
@@ -112,7 +94,7 @@ export function projectReview(
     draft: data.draft, requestedChanges,
     authorInactiveMs: now - comments.reduce((time, comment) =>
       comment.user.id === pr.authorId ? Math.max(time, Date.parse(comment.created_at)) : time,
-      Date.parse(outstanding.at(-1)?.submitted_at ?? data.created_at)),
+      outstanding.reduce((time, item) => Math.max(time, Date.parse(item.submitted_at)), Date.parse(data.created_at))),
     outside: paths.outside ?? [], evidence: !!evidence?.reports.length,
     checks, waitingMs: now - Date.parse(since),
   });
