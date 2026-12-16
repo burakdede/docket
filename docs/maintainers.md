@@ -2,7 +2,7 @@
 
 ## Install
 
-For a GitHub-only setup, copy [the signal](../.github/workflows/docket_signal.yml) and [the writer](../.github/workflows/docket.yml) into `.github/workflows/` and review them together. You can skip the CLI.
+For a GitHub-only setup, copy [the signal](../.github/workflows/docket_signal.yml) and [the writer](../.github/workflows/docket.yml) into `.github/workflows/` and review them together. You can skip the CLI. If you require GitHub Actions checks, [add the parent workflow names](./invitations.md#refresh-after-ci) to the writer before merging. Otherwise PRs can stay in `docket:checking` after CI finishes.
 
 For the CLI, install Git, Node.js 24 or newer and [GitHub CLI](https://cli.github.com/). Use the scoped package. The unscoped `docket` package belongs to another project.
 
@@ -33,6 +33,8 @@ Switch to the root of your own public repository. If you have existing Docket wo
 docket init --dry-run
 docket init
 ```
+
+For required Actions checks, run the dry run first and use the exact names it lists. For example, replace the plain install above with `docket init --ci-workflow "CI" "Integration tests"`. Preview that selection by adding `--dry-run`. Only choose workflows that produce required checks. [See the terminal example](./ci_setup.png). If the writer already exists, [edit its triggers](./invitations.md#refresh-after-ci) in your workflow PR. Docket preserves local edits.
 
 Review and merge both files under `.github/workflows/` together. Existing issues stay untouched until a maintainer posts `/docket open`.
 

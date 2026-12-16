@@ -35,6 +35,7 @@ function resolveTemplatesDir(): string {
 export interface InitOptions {
   cwd?: string;
   dryRun?: boolean;
+  ciWorkflow?: string[];
   local?: boolean;
   installCmd?: string;
   verifyCmds?: string[];
@@ -84,7 +85,7 @@ export function initRepository(options: InitOptions = {}) {
   const local = join(cwd, ".specify");
   const stat = lstatSync(local, { throwIfNoEntry: false });
   if (options.local && stat && !stat.isDirectory()) throw new Error("Expected a real .specify directory");
-  const plan = installWorkflows(cwd, resolveTemplatesDir(), !!options.dryRun);
+  const plan = installWorkflows(cwd, resolveTemplatesDir(), !!options.dryRun, options.ciWorkflow);
   if (!options.local || options.dryRun) return plan;
   const detected = detectEcosystem(cwd);
   const installCmd = options.installCmd ?? detected.installCmd;
@@ -221,6 +222,7 @@ Examples:
   program
     .command("init")
     .description("Prepare GitHub workflows for review")
+    .option("--ci-workflow <name...>", "Refresh after these named pull_request workflows complete")
     .option("--workflows", "Deprecated. Workflows are installed by default")
     .option("--local", "Add optional local checks if absent")
     .option("--dry-run", "Inventory workflow changes without writing files")
@@ -233,9 +235,21 @@ Examples:
           if (preview) console.log("Review these optional .github/docket.yml additions. Existing local gates stay in place.\n" +
             preview.trimEnd().split("\n").map((line) => "+ " + line).join("\n"));
         }
+        if (plan.available.length) console.log("PR workflows:", plan.available.join(", "));
+        console.log("Refresh on workflow_run completion:", plan.triggers.join(", "));
+        if (plan.checks.length) {
+          const names = plan.checks.map(check => check.name.replace(/[\p{Cc}\p{Cf}]/gu, "")).join(", ");
+          if (plan.triggers.length === 1) console.log("No CI trigger for " + names + ". For Actions, use --ci-workflow <name>.");
+          else console.log("Confirm the selected workflows run these checks:", names);
+        } else if (plan.available.length) {
+          console.log("If you require Actions checks, select their workflows with --ci-workflow.");
+        }
         if (plan.blocked.length) console.log("Resolve before installation:", plan.blocked.join(", "));
         console.log(opts.dryRun ? "Would install" : "Installed", plan.copiedWorkflows.join(", ") || "no new workflows");
-        console.log("Review the workflow diff and merge it before commenting /docket open on one issue.");
+        if (!plan.blocked.length && plan.copiedWorkflows.length) {
+          console.log(opts.dryRun ? "Run docket init with your selection to write the files."
+            : "Review and merge the workflow diff before posting /docket open.");
+        }
       } catch (error) {
         process.exitCode = 2;
         console.error((error as Error).message);

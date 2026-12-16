@@ -107,7 +107,20 @@ Only `START` and `RESUME` permit work after a user request. `ASK` means request 
 
 ## Refresh after CI
 
-For checks produced by GitHub Actions, add the exact CI workflow name alongside `Docket PR signal` under `on.workflow_run.workflows` in the generated Docket workflow. Keep the writer itself out of this list. Each completion triggers a fresh check of the PR head. A missing or blocked check moves to maintainer attention on the first refresh at least 30 minutes after Docket saw that head, even for a draft. A queued or running check can keep waiting. Unavailable file lists need maintainer attention immediately. Contributor reports never substitute for a check.
+[GitHub suppresses check_run triggers](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#check_run) for Actions-created checks. A PR signal can finish before CI. For each required Actions job, find the top-level `name` in its workflow. Use [the installer](./commands.md#docket-init) or edit just this section of `.github/workflows/docket.yml` on a branch.
+
+```yaml
+on:
+  workflow_run:
+    workflows: [Docket PR signal, CI, Integration tests]
+    types: [completed]
+```
+
+Keep the signal and other events. Use unique workflow names. Omit the Docket writer, releases and unrelated workflows. Keep the exact check name and provider ID in `.github/docket.yml`. A trigger only schedules a fresh read of those checks on the current head. It grants no approval.
+
+After merging to the default branch, confirm that a required workflow finishing after the signal starts a Docket run. An otherwise ready PR should move from `docket:checking` to `docket:review` on success. Recheck triggers when renaming workflows.
+
+A missing or blocked check moves to maintainer attention on the first refresh at least 30 minutes after Docket saw that head, even for a draft. A queued or running check can keep waiting. Unavailable file lists need maintainer attention immediately. Contributor reports never substitute for a check.
 
 ## Temporary claims
 

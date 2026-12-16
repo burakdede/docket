@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/docket.yml b/.github/workflows/docket.yml
-index 718e516..4450393 100644
+index 718e516..9658201 100644
 --- a/.github/workflows/docket.yml
 +++ b/.github/workflows/docket.yml
 @@ -5,3 +5,3 @@ on:
@@ -18,10 +18,10 @@ index 718e516..4450393 100644
 @@ -35,3 +38,3 @@ jobs:
        - id: targets
 -        uses: burakdede/docket@0fc87030cd0affe2b5f7eef2bf87888c91192284
-+        uses: burakdede/docket@1e837bf603bdd206a9362781601c589adda4a34f
++        uses: burakdede/docket@a64da250fb0575347f7d3c7713d6ef61499cab10
 
 @@ -54,3 +57,3 @@ jobs:
      steps:
 -      - uses: burakdede/docket@0fc87030cd0affe2b5f7eef2bf87888c91192284
-+      - uses: burakdede/docket@1e837bf603bdd206a9362781601c589adda4a34f
++      - uses: burakdede/docket@a64da250fb0575347f7d3c7713d6ef61499cab10
          with:
