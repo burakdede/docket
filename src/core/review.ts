@@ -1,35 +1,8 @@
-import type { Policy } from "./policy.js";
-
-export interface CheckRun {
-  id: number;
-  appId: number;
-  name: string;
-  sha: string;
-  url: string;
-  status: string;
-  conclusion: string | null;
-}
-
 type Signal = "passed" | "failed" | "running" | "blocked" | "missing" | "ambiguous";
 export interface CheckResult {
   name: string;
   signal: Signal;
   url?: string;
-}
-
-/** Consume GitHub's latest runs only. A matching name on a different app or commit is unrelated. */
-export function assessChecks(checks: Policy["checks"], head: string, runs: CheckRun[]): CheckResult[] {
-  return checks.map(({ app_id, name }) => {
-    const matches = runs.filter((run) => run.appId === app_id && run.name === name && run.sha === head);
-    const run = matches[0];
-    if (!run) return { name, signal: "missing" };
-    if (matches.length > 1) return { name, signal: "ambiguous" };
-    let signal: Signal;
-    if (run.status === "completed") signal = run.conclusion === "success" ? "passed" : "failed";
-    else if (["queued", "in_progress"].includes(run.status)) signal = "running";
-    else signal = "blocked";
-    return { name, signal, url: run.url };
-  });
 }
 
 export interface ReviewFacts {
@@ -47,11 +20,27 @@ export interface ReviewFacts {
 
 export type Queue = "retired" | "attention" | "author" | "checking" | "review";
 
-export function reviewQueue(facts: ReviewFacts): { queue: Queue; reasons: string[] } {
+const actors = {
+  retired: "none", attention: "maintainer", author: "author", checking: "provider", review: "reviewer",
+} as const;
+
+export function reviewQueue(facts: ReviewFacts) {
+  const decision = decide(facts);
+  return {
+    ...decision, nextActor: actors[decision.queue],
+    report: { source: facts.evidence ? "contributor" : "missing", freshness: "unknown" },
+    checks: facts.checks,
+  } as const;
+}
+
+function decide(facts: ReviewFacts): { queue: Queue; reasons: string[] } {
   if (!facts.managed) return { queue: "retired", reasons: ["Invitation withdrawn or link removed"] };
   const attention = [...facts.attention];
   for (const check of facts.checks) {
     if (check.signal === "ambiguous") attention.push(`Confirm which ${check.name} run applies`);
+    if (facts.waitingMs >= 30 * 60000 && (check.signal === "missing" || check.signal === "blocked")) {
+      attention.push(`Confirm why ${check.name} is ${check.signal}`);
+    }
   }
   if (facts.requestedChanges && facts.authorInactiveMs >= 14 * 86400000) {
     attention.push("Check whether the author can continue");
@@ -71,9 +60,8 @@ export function reviewQueue(facts: ReviewFacts): { queue: Queue; reasons: string
 
   const pending = facts.checks.filter((check) => check.signal !== "passed");
   if (pending.length) {
-    const stalled = facts.waitingMs >= 30 * 60000 && pending.some((check) => check.signal !== "running");
     return {
-      queue: stalled ? "attention" : "checking",
+      queue: "checking",
       reasons: pending.map((check) => `${check.name} is ${check.signal}`),
     };
   }

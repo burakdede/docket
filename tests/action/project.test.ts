@@ -4,7 +4,8 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { projectIssue, publisher, write, type Snapshot, type Write } from "../../src/action/project.js";
-import { projectReview, latestChecks } from "../../src/action/review.js";
+import { latestChecks } from "../../src/github/review.js";
+import { projectReview } from "../../src/action/review.js";
 import { parsePolicy } from "../../src/core/policy.js";
 import { findCard } from "../../src/core/card.js";
 import type { Comment } from "../../src/core/history.js";
@@ -351,4 +352,43 @@ it("returns to review only when every blocking reviewer is requested again", () 
   assert.equal(queue([3, 4]), "review");
   assert.equal(queue([3, 4], true), "author");
   assert.equal(queue([]), "author");
+});
+
+it("never substitutes a local statement for missing paths or trusted CI", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  const sha = "a".repeat(40);
+  const data = { id: 8, body: "## Evidence\nCI is green locally", changed_files: 1, head: { sha },
+    created_at: at, draft: false, state: "open" };
+  const check = { id: 1, name: "test", head_sha: sha, status: "completed", conclusion: "success",
+    html_url: "https://github.com/acme/project/actions/runs/1" };
+  let paths = false;
+  let runs: object[] = [];
+  const render = (expected: string) => projectReview("acme/project", snapshot, pr, policy,
+    (_, status) => assert.equal(status, expected), path => {
+      if (path.includes("comments?") || path.includes("reviews?")) return [];
+      if (path.includes("files?")) {
+        if (!paths) throw new Error("Unavailable");
+        return [{ filename: "a", status: "added" }];
+      }
+      if (path.includes("check-runs?")) return { total_count: runs.length, check_runs: runs };
+      return data;
+    }, Date.parse(at));
+  render("attention");
+  paths = true;
+  runs = [{ ...check, app: null }, { ...check, id: 2, app: { id: 99 } }];
+  render("checking");
+  const trusted = { ...check, id: 3, app: { id: 2 } };
+  runs.push(trusted);
+  render("review");
+  runs.push({ ...trusted, id: 4 });
+  render("attention");
+  data.head.sha = "b".repeat(40);
+  render("checking");
+  runs = [trusted, trusted];
+  render("checking");
 });
