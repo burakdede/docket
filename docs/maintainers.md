@@ -40,9 +40,27 @@ The [PR signal](../templates/docket_signal.yml) has no token permissions. The [w
 
 ## First invitation
 
-Check assignees and linked PRs for overlap. For a wider sample, [preview recent contributions](./commands.md#docket-preview). Pick a small issue and [post the brief](../README.md#for-maintainers). Assign one person after agreeing on an approach.
+Check assignees and linked PRs for overlap. You can [preview recent contributions](./commands.md#docket-preview) before installing. Choose one small issue. If it already explains the problem and expected result, post `/docket open` as a new comment and assign one contributor after agreeing on an approach.
 
-Review the reported result against the diff and current CI. For [issue #41](https://github.com/burakdede/docket/issues/41), check that sequential attempts stay out of the overlap report even when both PRs target the same issue. Request changes on the same PR. If a force push makes the previous comparison unavailable, review the full diff.
+Use `/docket open self` for work anyone can claim. The default claim lasts 72 hours. [Set limits and project rules](./invitations.md) before anyone starts.
+
+## One fix from issue to review
+
+**1. Ask for the result that matters.** A tool reported zero changed files. One file was partially staged and another was new. Counting both would be a bad fix if it changed what the user had staged. The [maintainer’s invitation](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714301867) made that risk explicit.
+
+```text
+/docket open
+Goal: Include modified, partially staged and new files in the local verification count.
+Exclude: Changing the staging area or publishing a commit.
+Evidence: Show the count changing from zero to two and compare the index bytes before and after.
+Review: Does the test prove the staged content survives?
+```
+
+**2. Check for work in progress.** The [issue card](https://github.com/burakdede/docket-demo/issues/1#issuecomment-7714310362) shows the owner and PR #3. Another volunteer can help test that PR. The owner can [resume the same branch](./commands.md#docket-resume) after feedback.
+
+**3. Decide whether the result holds up.** The [author reports](https://github.com/burakdede/docket-demo/pull/3) that the count rose from zero to two and the index matched byte for byte. Docket evaluated no CI checks in this example. Open [the test diff](https://github.com/burakdede/docket-demo/pull/3/files) and check the assertions about both the index and staged content.
+
+The README walkthrough uses excerpts from this public demo, the owner’s CLI and the v0.2.0 review card rendered locally. One account played both roles. The live demo may show the earlier layout. [See the current review card](./invitations.md#read-the-review-card).
 
 ## Review queue
 
@@ -56,6 +74,8 @@ The queue identifies who can act next. Filter open PRs with `is:pr is:open label
 | `docket:review` | Review the patch and decide whether the evidence is convincing. |
 
 A check counts only when the name, provider and current head SHA match. Investigate missing signals or blocked approval after 30 minutes. Follow up after 14 days of author inactivity on requested changes. Time waiting for a reviewer never expires ownership.
+
+After requesting changes, compare the new head with the reviewed commit. If the comparison is unavailable, use the full diff. A [re-review request](./invitations.md#respond-to-a-review) signals that the author has responded. The reviewer decides whether the change resolves the concern.
 
 ## Repair missed updates
 
