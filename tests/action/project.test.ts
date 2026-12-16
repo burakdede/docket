@@ -392,3 +392,64 @@ it("never substitutes a local statement for missing paths or trusted CI", () => 
   runs = [trusted, trusted];
   render("checking");
 });
+
+it("refuses a concurrent body edit before posting a stale review decision", () => {
+  const snapshot = inspect([open]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  let reads = 0;
+  let writes = 0;
+  assert.throws(() => projectReview("acme/project", snapshot, pr, parsePolicy(), () => { writes++; }, path => {
+    if (!path.endsWith("/pulls/87")) return [];
+    return { id: 8, body: reads++ ? "" : "## Evidence\nCount 0 to 2", changed_files: 0,
+      head: { sha: "a".repeat(40) }, created_at: at, draft: false, state: "open" };
+  }), /changed during review/);
+  assert.equal(writes, 0);
+});
+
+it("bounds the review card, preserves the reviewed SHA and rejects a replaced primary", () => {
+  const snapshot = inspect([{ ...open, body: "/docket open\nAccept: Keep real counts\nReview: Check edge cases" }]);
+  snapshot.facts.state = "bound";
+  snapshot.facts.primary_pr = 87;
+  const pr = { id: 8, number: 87, authorId: 1, created: 1, state: "open" as const,
+    supported: true, draft: false, hosted: false };
+  const reviewed = "b".repeat(40);
+  const data = { id: 8, body: "## Evidence\nCount 2\n\nCould not run on Linux.", changed_files: 1,
+    head: { sha: "a".repeat(40) }, created_at: at, draft: false, state: "open" };
+  const comments: Comment[] = [];
+  const render = (current = snapshot) => projectReview("acme/project", snapshot, pr, parsePolicy(),
+    (_, status, body) => {
+      assert.equal(status, "review");
+      comments[0] = { ...open, user: bot, id: 9, body };
+    }, path => {
+      if (path.includes("comments?")) return comments;
+      if (path.includes("files?")) return [{ filename: "src/a", status: "added" }];
+      if (path.includes("reviews?")) return [reviewed, null].map(commit_id => ({
+        user: { id: 3 }, state: "COMMENTED", submitted_at: at, commit_id,
+      }));
+      if (path.includes("compare/")) return null;
+      return data;
+    }, Date.parse(at), () => current);
+  render();
+  const body = comments[0]!.body;
+  const [summary, history] = body.split("<details>");
+  assert.match(summary!, /Ready for review.*PR #87 → #42/);
+  assert.match(summary!, /freshness unknown/);
+  assert.match(summary!, /Reported limitations.*Could not run on Linux/);
+  assert.match(summary!, /Reviewer decides.*Check edge cases/);
+  assert.match(summary!, /comparison unavailable/);
+  assert.doesNotMatch(summary!, /Keep real counts/);
+  assert.ok(history!.includes(reviewed));
+  assert.match(history!, /Keep real counts/);
+  render();
+  assert.equal(comments[0]!.body, body);
+  assert.throws(() => render({ ...snapshot, facts: { ...snapshot.facts, primary_pr: 88 } }), /Invitation changed/);
+  data.body = "## Evidence\n\n```\n</details> @team [inject](file:///x) \u202e" + "*".repeat(50000) + "\n```";
+  render();
+  const hostile = comments[0]!.body;
+  assert.ok(hostile.length < 10000);
+  assert.doesNotMatch(hostile, /@team|\[inject\]|\u202e/);
+  assert.equal(hostile.split("</details>").length, 2);
+});

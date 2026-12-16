@@ -38,7 +38,7 @@ else if (query) {
     },
     "/pulls/87/files": [{ filename: "count.ts", status: "added" }],
     "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED", body: "Include ignored files",
-      submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: state.head ? state.base : null }] : [],
+      submitted_at: state.requested, commit_id: state.head ? state.base : null }] : [],
     "/labels": state.labels,
     "/issues/42/comments": state.issue,
     "/issues/87/comments": state.pr,

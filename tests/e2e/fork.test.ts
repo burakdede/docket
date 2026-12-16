@@ -99,7 +99,7 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.match(preview.patch, /new file/);
     assert.doesNotMatch(preview.patch, /TASK\.md/);
     git("-C", worktreePath, "push", "origin", report.candidate_commit + ":refs/pull/87/head");
-    Object.assign(state, { head: report.candidate_commit, requested: true });
+    Object.assign(state, { head: report.candidate_commit, requested: new Date(Date.now() - 60000).toISOString() });
     state.linked = true;
     writeFileSync(file, JSON.stringify(state));
     assert.equal(run(worktreePath, 0, "inspect", issue).action, "RESUME");

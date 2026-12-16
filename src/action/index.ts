@@ -34,7 +34,10 @@ try {
     };
     repair(repository, number, snapshot, publish);
     if (snapshot) {
-      for (const pr of snapshot.pulls) projectReview(repository, snapshot, pr, source.policy, publish);
+      for (const pr of snapshot.pulls) {
+        projectReview(repository, snapshot, pr, source.policy, publish, undefined, Date.now(),
+          () => source.inspect(number, snapshot.ownership.grant?.claimId));
+      }
       projectIssue(snapshot, publish);
       if (process.env.GITHUB_STEP_SUMMARY) {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Issue #${number} · ${snapshot.facts.state} · revision ${snapshot.facts.revision}\n`);
