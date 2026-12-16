@@ -134,7 +134,7 @@ export function createProgram(json = false): Command {
   program
     .name("docket")
     .description("Coordinate issue ownership and review evidence on GitHub")
-    .version("0.0.1")
+    .version("0.2.0")
     .addHelpText(
       "after",
       `

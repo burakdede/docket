@@ -1,6 +1,6 @@
 {
   "name": "@burakdede/docket",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "description": "GitHub Action and CLI for open source maintainers. Coordinate issue assignments, prevent duplicate work, and review pull requests from contributors and coding agents.",
   "keywords": [
     "github-actions",

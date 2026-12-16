@@ -1,6 +1,6 @@
 # Use Docket in Codex or Claude Code
 
-Check the invitation and project rules before sharing work with a client. For manual-only issues, follow the [contributor guide](./contributors.md) yourself. The v0.2.0 skill requires `inspect --agent`, `grab --assisted` and `resume --assisted`. Check command help first. The pinned 0.0.1 installation below predates these options.
+Check the invitation and project rules before sharing work with a client. For manual-only issues, follow the [contributor guide](./contributors.md) yourself. The v0.2.0 skill requires `inspect --agent`, `grab --assisted` and `resume --assisted`. Check command help first. Use CLI 0.2.0 with the skill revisions below. Restart existing sessions after upgrading.
 
 Already in a coding session? Paste the GitHub issue URL or copy **Continue in Codex or Claude Code** from the issue card.
 
@@ -14,10 +14,10 @@ Use [GitHub CLI](https://cli.github.com/) with `gh skill` support. Review the [c
 
 ```sh
 # Codex
-gh skill install burakdede/docket --all --agent codex --scope project --pin 93aa9698087a3c699a1168da16ec3b22d3533834
+gh skill install burakdede/docket --all --agent codex --scope project --pin fce54f0876a0392e580eae51ebbf050b28493a60
 
 # Claude Code
-gh skill install burakdede/docket --all --agent claude-code --scope project --pin 93aa9698087a3c699a1168da16ec3b22d3533834
+gh skill install burakdede/docket --all --agent claude-code --scope project --pin fce54f0876a0392e580eae51ebbf050b28493a60
 ```
 
 Project installs write files into the checkout. Use `--scope user` for personal use across projects. Start a new session and choose a role.

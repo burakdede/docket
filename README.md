@@ -86,10 +86,10 @@ In a [sample of 300 PRs](./docs/pr_sample.md), LangChain’s bot flagged **37 of
 
 ## Try the CLI on a live issue
 
-With Node.js 24 or newer, Git and [GitHub CLI](https://cli.github.com/) installed, try two read-only examples. Sign in with `gh auth login` if needed.
+With Node.js 24 or newer, Git and [GitHub CLI](https://cli.github.com/) installed, use the [candidate installation steps](./docs/maintainers.md#install) and try these read-only commands. Sign in with `gh auth login` if needed.
 
 ```sh
-npm install --global @burakdede/docket@0.0.1
+docket --version
 docket list burakdede/docket --state available
 docket inspect burakdede/docket#41
 docket inspect burakdede/docket-demo#1
@@ -101,6 +101,6 @@ At recording time, [#41](https://github.com/burakdede/docket/issues/41) was open
 
 [Replay the terminal session](./docs/invitation.cast) · [Request one claim](./docs/commands.md#docket-grab) · [Alternative install](./docs/maintainers.md#install)
 
-**v0.0.1 preview** · [Codex and Claude Code](./docs/agents.md) both passed a live editing test. The [separate-account fork test](./docs/release.md#two-account-drill) remains open.
+**v0.2.0 candidate** · [Upgrade from 0.0.1](./docs/maintainers.md#upgrade-from-001) before adding [project rules](./docs/invitations.md#contribution-rules-for-v020). See [verification status](./docs/release.md) for the separate-account and client checks.
 
 [Maintainer guide](./docs/maintainers.md) · [Contributor guide](./docs/contributors.md) · [Local checks](./docs/configuration.md) · [Removal](./docs/rollback.md) · [Pilot](./docs/pilot.md) · [Development](./CONTRIBUTING.md) · [MIT license](./LICENSE)

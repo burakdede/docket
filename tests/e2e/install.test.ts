@@ -26,6 +26,13 @@ it("previews only two workflows and preserves existing conventions on repeat", (
     run();
     assert.equal(readFileSync(ci, "utf8"), "name: ci\n");
     assert.ok(!existsSync(join(cwd, ".specify")));
+    for (const file of ["docket_signal.yml", "docket.yml"]) {
+      assert.deepEqual(readFileSync(join(folder, file)), readFileSync(join(".github/workflows", file)));
+    }
+    const writer = readFileSync(join(folder, "docket.yml"), "utf8");
+    const pins = [...writer.matchAll(/uses: burakdede\/docket@([0-9a-f]{40})$/gm)].map(match => match[1]);
+    assert.equal(pins.length, 2);
+    assert.equal(pins[0], pins[1]);
     assert.match(run(), /no new workflows/);
     writeFileSync(join(folder, "docket.yml"), "custom");
     assert.throws(() => run(), { status: 2 });
