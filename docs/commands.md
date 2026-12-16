@@ -4,6 +4,36 @@ All commands support `--help` and respect `NO_COLOR` / non-TTY environments.
 
 When using `--json`, read the exit status and the single JSON object together. Invalid arguments return exit 2. If GitHub or the workspace is unavailable, exit 5 means stop and refresh before retrying.
 
+## `docket inspect` and `docket list`
+
+![The CLI lists an available issue, shows how to claim it, then directs the owner of another issue back to PR #3.](./invitation.gif)
+
+[Terminal recording](./invitation.cast) · [Install the CLI](./maintainers.md#install)
+
+From a Docket checkout, run `asciinema play docs/invitation.cast` to pause or step through the demo. Try the same read-only commands with an authenticated GitHub CLI. They never claim an issue.
+
+```sh
+docket list burakdede/docket --state available
+docket inspect burakdede/docket#41
+docket inspect burakdede/docket-demo#1
+```
+
+At recording time, [#41](https://github.com/burakdede/docket/issues/41) was available for a claim. [Demo #1](https://github.com/burakdede/docket-demo/issues/1) already had an owner and [PR #3](https://github.com/burakdede/docket-demo/pull/3). The owner saw `docket resume`. Other contributors should coordinate with the owner. Your next step depends on your account and the current invitation.
+
+For an existing coding session, check that `docket inspect --help` lists `--agent`. Upgrade to v0.2.0 or later if missing. Run `docket inspect owner/repo#42 --agent --json` before assisted work. This reads policy without claiming the issue or launching another client. Read the returned action even on exit 0. A protected label or unavailable label data under a restriction returns `STOP` with an issue link. Plain inspect checks the manual path.
+
+Docket rechecks managed agent work before launch, retries, verification and submission. A new restriction leaves files and ownership intact. Stop assisted work, check the invitation, and release the claim if you cannot continue. A running external process can finish its current call before the next check.
+
+In a terminal, `inspect` shows the owner, brief and next step. Piping it produces Markdown. Use `--json` for automation or `--format terminal` to keep the terminal layout.
+
+```sh
+docket list owner/repo --state available
+docket inspect owner/repo#42 --json
+docket inspect owner/repo#42 --format markdown
+```
+
+List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --label bug --limit 3 --json` for a shortlist. A limited availability search starts with the `docket:available` label and rechecks each match. Omit the limit to check all invitations, including recently expired claims whose labels have yet to refresh. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
+
 ## `docket preview`
 
 Run `docket preview owner/repo` with an authenticated GitHub CLI before adding the workflow. It reads the 50 newest public PRs, including drafts. Change the sample with `--limit` or inspect links, dates, authors, assignments and CI metadata with `--json`.
@@ -49,6 +79,8 @@ Add `--agent codex` or `--agent claude` with `--trust-project` only after review
 
 Run `docket resume owner/repo#42` when you own the issue and wrote its primary PR from your fork. Docket shows the reviewed and current commits, changed paths, outstanding requests and latest replies in open threads. If comparison fails, use the full diff link. Check the commit beside earlier local evidence. PR text alone cannot establish freshness. Open the printed workspace. It starts at the exact PR commit and leaves your original checkout and staging area intact.
 
+[See an example with an open change request](./resume_review.png).
+
 To use a local agent after reviewing the project, run `docket resume owner/repo#42 --agent codex --trust-project`. Substitute `claude` for Claude Code. If the PR or local files differ, Docket stops. Check `git status` and compare your commits with the PR before continuing manually. Save any local work.
 
 Run `docket verify` with updated evidence. Review and commit the changes yourself. Push to the **existing fork branch** shown by resume, update the PR evidence and request another review. The local branch name differs from the remote branch. For example, for `fork/fix-count`, run `git push fork HEAD:refs/heads/fix-count`. Docket blocks `submit` here to avoid a second PR.
@@ -78,22 +110,6 @@ docket completion zsh >> ~/.zshrc
 docket completion bash >> ~/.bashrc
 docket completion fish > ~/.config/fish/completions/docket.fish
 ```
-
-## `docket inspect` and `docket list`
-
-For an existing coding session, check that `docket inspect --help` lists `--agent`. Upgrade to v0.2.0 or later if missing. Run `docket inspect owner/repo#42 --agent --json` before assisted work. This reads policy without claiming the issue or launching another client. Read the returned action even on exit 0. A protected label or unavailable label data under a restriction returns `STOP` with an issue link. Plain inspect checks the manual path.
-
-Docket rechecks managed agent work before launch, retries, verification and submission. A new restriction leaves files and ownership intact. Stop assisted work, check the invitation, and release the claim if you cannot continue. A running external process can finish its current call before the next check.
-
-Use an authenticated GitHub CLI. Both commands read directly from GitHub. In a terminal, `inspect` shows the owner, brief and next step. Piping it produces Markdown. Use `--json` for automation or `--format terminal` to keep the terminal layout.
-
-```sh
-docket list owner/repo --state available
-docket inspect owner/repo#42 --json
-docket inspect owner/repo#42 --format markdown
-```
-
-List reads issues with Docket status labels. It shows the project’s labels and whether to claim work or wait for selection. Use `--state available --label bug --limit 3 --json` for a shortlist. A limited availability search starts with the `docket:available` label and rechecks each match. Omit the limit to check all invitations, including recently expired claims whose labels have yet to refresh. Listing never claims an issue. Inspect refreshes the issue, human instructions, author permissions, assignments and closing links. Read the [action meanings](./invitations.md#agent-handoff) before delegating. An unavailable GitHub read stops work with exit 5.
 
 ## Local agent results
 
