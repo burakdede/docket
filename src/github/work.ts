@@ -29,13 +29,17 @@ export function current(target: Target, request = api, reader = githubReader) {
   const { facts, invitation, ownership } = snapshot;
   const action = nextAction(facts, actor.id, Date.now());
   return {
-    actor, action, facts, digest: invitation.brief.digest, kind: ownership.grant?.kind,
+    actor, action, facts, agentAccess: snapshot.agentAccess, digest: invitation.brief.digest, kind: ownership.grant?.kind,
     scope: facts.scope ? source.policy.scopes[facts.scope] : undefined, branch: source.defaultBranch, heading: source.policy.evidence_heading,
     url: `https://github.com/${target.repository}/issues/${target.issueNumber}#issuecomment-${invitation.sourceId}`,
   };
 }
 
 export type Live = NonNullable<ReturnType<typeof current>>;
+
+export function requireAgentAccess(live: Live) {
+  if (!live.agentAccess.allowed) throw new PolicyError(live.agentAccess.reason + " " + live.url);
+}
 
 function post(target: Target, command: "claim" | "release") {
   execFileSync("gh", ["api", "--hostname", "github.com",
@@ -50,7 +54,7 @@ function base(cwd: string, branch: string) {
 
 const defaults = { git, gateConfigAt, recordVerification, wait: (ms: number) => setTimeout(ms), remember, current, post, prepareIssueWorktree, base, compileTaskPrompt, runAgent, runAllGates };
 export type WorkServices = typeof defaults;
-type Options = { resume?: boolean; retry?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
+type Options = { assisted?: boolean; resume?: boolean; retry?: boolean; wait?: boolean; progress?: (text: string) => void; agent?: string; maxTurns?: string; trustProject?: boolean };
 const stop = (code: number, message: string) => ({ code, message });
 
 export async function executeWork(input: string, release: boolean, opts: Options, deps = defaults) {
@@ -61,6 +65,8 @@ export async function executeWork(input: string, release: boolean, opts: Options
     return stop(2, "Expected owner/repo#number.");
   }
   const agent = opts.agent;
+  if (agent && opts.assisted) return stop(2, "Choose --assisted for this session or --agent to launch a client.");
+  const assisted = opts.assisted || !!agent;
   if (agent !== undefined && agent !== "codex" && agent !== "claude") return stop(2, "Unsupported agent.");
   const maxTurns = Number(opts.maxTurns ?? 25);
   if (!Number.isSafeInteger(maxTurns) || maxTurns < 1) return stop(2, "Expected a positive turn count.");
@@ -76,6 +82,7 @@ export async function executeWork(input: string, release: boolean, opts: Options
       return after && after.facts.holder_id !== actor.id && ["available", "ask"].includes(after.facts.state)
         ? stop(0, "Released. Local files preserved.") : stop(5, "Release pending. Check the issue before retrying.");
     }
+    if (assisted) requireAgentAccess(live);
     if (opts.resume && live.action !== "RESUME") return stop(3, "Inspect the issue. No confirmed primary PR for this account.");
     if (live.action === "ASK" && live.facts.state === "available") {
       deps.post(target, "claim");
@@ -88,6 +95,7 @@ export async function executeWork(input: string, release: boolean, opts: Options
               fresh.facts.repository_id !== live.facts.repository_id || fresh.facts.revision !== live.facts.revision) {
             return stop(5, "Account or invitation changed. Inspect the issue before starting.");
           }
+          if (assisted) requireAgentAccess(fresh);
           live = fresh;
           if (live.facts.state !== "available") break;
         }
@@ -105,9 +113,10 @@ export async function executeWork(input: string, release: boolean, opts: Options
     if (pr) worktreePath = resumeWorkspace(worktreePath, target.repository, pr, live);
     const feedback = pr ? reviewContext(target.repository, pr) : "";
     const baseRef = deps.base(worktreePath, live.branch);
-    const work: Context = { issue: target.repository + "#" + target.issueNumber, base: baseRef, pr,
-      actor: actor.id, repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent };
-    deps.remember(worktreePath, work);
+    const work = deps.remember(worktreePath, {
+      issue: target.repository + "#" + target.issueNumber, base: baseRef, pr, actor: actor.id,
+      repo: facts.repository_id, revision: facts.revision, digest: live.digest, agent, assisted: opts.assisted,
+    });
     const brief = `${markdownBrief(facts, action)}\n\n${live.url}\nBase ${baseRef}`;
     const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
     if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
@@ -126,6 +135,7 @@ function assist(target: Target, live: Live, cwd: string, work: Context, message:
   const config = deps.gateConfigAt(baseRef, cwd);
   function stillCurrent() {
     const fresh = deps.current(target);
+    if (fresh) requireAgentAccess(fresh);
     return deps.git(cwd, "rev-parse", "HEAD") === head &&
       fresh?.action === live.action && fresh.actor.id === live.actor.id && fresh.digest === live.digest &&
       fresh.branch === live.branch && JSON.stringify(fresh.scope) === JSON.stringify(live.scope) &&

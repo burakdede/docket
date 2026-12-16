@@ -58,11 +58,28 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     assert.equal(run(root, 0, "inspect", issue).action, "START");
     const { worktreePath } = run(root, 0, "grab", issue);
     const changed = join(worktreePath, "new.txt");
+    const assisted = run(root, 0, "grab", issue, "--assisted");
+    assert.equal(assisted.worktreePath, worktreePath);
+    assert.equal(assisted.agent, undefined);
+    assert.equal(existsSync(changed), false);
+    writeFileSync(changed, "session edit");
+    assert.equal(run(root, 0, "grab", issue).worktreePath, worktreePath);
+    run(worktreePath, 0, "verify", "--evidence", "File count 0 to 1");
+    assert.match(run(worktreePath, 6, "submit").summary, /existing session/);
+    const protectedState = { ...state, policy: "version: 1\nagents: {exclude_labels: [starter]}",
+      issueLabels: [{ name: "starter" }] };
+    writeFileSync(file, JSON.stringify(protectedState));
+    assert.match(run(worktreePath, 5, "submit").reason, /manual work/);
+    assert.match(run(root, 5, "grab", issue, "--assisted").message, /manual work/);
+    assert.equal(readFileSync(changed, "utf8"), "session edit");
+    writeFileSync(file, JSON.stringify(state));
+    rmSync(changed);
     for (const agent of ["codex", "claude"]) {
       writeFileSync(join(root, agent), readFileSync("tests/fixtures/agent.cjs"), { mode: 0o755 });
       const result = run(root, 0, "grab", issue, "--agent", agent, "--trust-project", "--no-retry");
       assert.equal(result.agent.version, agent + " fixture");
       assert.match(result.report.evidence, /File count 0 to 1/);
+      assert.match(run(worktreePath, 6, "submit").summary, new RegExp("Assisted by " + agent));
       assert.equal(readFileSync(changed, "utf8"), "new file");
       rmSync(changed);
     }
@@ -104,6 +121,13 @@ it("checks ownership, prepares a real mirror and previews a fork draft without p
     writeFileSync(file, JSON.stringify(state));
     assert.equal(git("-C", resumed.worktreePath, "rev-parse", "HEAD"), report.candidate_commit);
     assert.equal(run(root, 0, "resume", issue).worktreePath, resumed.worktreePath);
+    const session = run(root, 0, "resume", issue, "--assisted");
+    assert.equal(session.worktreePath, resumed.worktreePath);
+    assert.equal(session.agent, undefined);
+    writeFileSync(file, JSON.stringify({ ...protectedState, linked: true, head: report.candidate_commit }));
+    assert.match(run(root, 5, "resume", issue, "--assisted").message, /manual work/);
+    assert.match(run(resumed.worktreePath, 5, "verify").reason, /manual work/);
+    writeFileSync(file, JSON.stringify(state));
     for (const agent of ["codex", "claude"]) {
       const result = run(root, 0, "resume", issue, "--agent", agent, "--trust-project", "--no-retry");
       assert.equal(result.agent.version, agent + " fixture");

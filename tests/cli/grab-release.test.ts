@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { current, coordinates, executeWork, type Live, type WorkServices } from "../../src/github/work.js";
+import { evaluateAccess } from "../../src/core/policy.js";
 import { issueSchema } from "../../src/core/decision.js";
 
 const input = "acme/widget#42";
 const opts = { agent: "codex", trustProject: true };
 const live: Live = {
+  agentAccess: { allowed: true },
   action: "START", actor: { id: 1, login: "sam" }, branch: "main", heading: "Evidence", url: "issue",
   kind: "select", scope: undefined, digest: "digest",
   facts: issueSchema.parse({
@@ -20,7 +22,7 @@ function fixture() {
   const calls: string[] = [];
   const deps: WorkServices = {
     wait: async () => {},
-    remember: () => {},
+    remember: (_, work) => work,
     recordVerification: (_, work, __, report) => ({
       ...report, contract_hash: work.digest, scope: { state: "unscoped" as const, paths: report.paths },
     }),
@@ -48,6 +50,34 @@ function fixture() {
   };
   return { deps, calls };
 }
+
+it("checks agent access before claims, resume, launch and retries while keeping release available", async () => {
+  const denied = { ...live, agentAccess: evaluateAccess(["starter"], "agent", ["starter"]) };
+  const { calls, deps } = fixture();
+  for (const action of ["ASK", "START", "RESUME"] as const) {
+    deps.current = () => ({ ...denied, action, facts: { ...live.facts, state: "available" } });
+    const result = await executeWork(input, false, { ...opts, resume: action === "RESUME" }, deps);
+    assert.match(result.message, /manual work.*issue/);
+  }
+  assert.equal((await executeWork(input, false, { ...opts, assisted: true }, deps)).code, 2);
+  assert.deepEqual(calls, []);
+  deps.current = () => denied;
+  assert.equal((await executeWork(input, false, {}, deps)).code, 0);
+  await executeWork(input, true, {}, deps);
+  assert.deepEqual(calls, ["prepare", "release"]);
+
+  for (const changeAt of [2, 4]) {
+    const { deps, calls } = fixture();
+    let reads = 0;
+    deps.current = () => ++reads === changeAt ? denied : live;
+    const run = deps.runAllGates;
+    deps.runAllGates = params => ({ ...run(params), passed: false,
+      violations: [{ rule: "verification_command_failed", message: "Failed" }] });
+    const result = await executeWork(input, false, opts, deps);
+    assert.match(result.message, /manual work/);
+    assert.deepEqual(calls, changeAt === 2 ? ["prepare"] : ["prepare", "initial", "agent"]);
+  }
+});
 
 it("starts no work on invalid input, stale state, a disputed claim or an existing PR", async () => {
   const { deps, calls } = fixture();

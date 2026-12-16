@@ -18,9 +18,10 @@ export function stop(json: boolean, status: number, reason: string) {
 export function registerReads(program: Command, reader = githubReader, request = api) {
   program.command("inspect <issue>")
     .description("Check current ownership and the next step on GitHub")
+    .option("--agent", "Check whether an agent may assist without claiming work")
     .option("--json", "Write one viewer-specific decision")
     .option("--format <format>", "Output format (terminal, markdown, json)", process.stdout.isTTY ? "terminal" : "markdown")
-    .action((input: string, opts: { json?: boolean; format: string }) => {
+    .action((input: string, opts: { agent?: boolean; json?: boolean; format: string }) => {
       const json = !!opts.json || opts.format === "json";
       let coords;
       try {
@@ -34,8 +35,12 @@ export function registerReads(program: Command, reader = githubReader, request =
       try {
         const actor = viewer.parse(request("user"));
         const { owner, repo, issueNumber } = coords;
-        const issue = reader(`${owner}/${repo}`).inspect(issueNumber)?.facts;
-        if (!issue) return stop(json, 0, "No current invitation. Ask a maintainer.");
+        const snapshot = reader(`${owner}/${repo}`).inspect(issueNumber);
+        if (!snapshot) return stop(json, 0, "No current invitation. Ask a maintainer.");
+        const { facts: issue, agentAccess } = snapshot;
+        if (opts.agent && !agentAccess.allowed) {
+          return stop(json, 0, agentAccess.reason + ` https://github.com/${owner}/${repo}/issues/${issueNumber}`);
+        }
         const action = nextAction(issue, actor.id, Date.now());
         if (json) console.log(JSON.stringify({ ...issue, action }));
         else if (opts.format === "terminal") console.log(terminalIssue(owner + "/" + repo, issue, action));

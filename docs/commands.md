@@ -41,6 +41,8 @@ Run `docket grab owner/repo#42` to check ownership. For available work, Docket r
 
 Use `--no-wait` to return immediately after requesting the claim. If exit 5 reports a pending claim, check `docket inspect owner/repo#42`. Wait for `START` before running grab again.
 
+Already in an agent session? Use `docket grab owner/repo#42 --assisted` or `docket resume owner/repo#42 --assisted`. This records assistance locally so later checks still apply after reopening. It starts no client and grants no trust to run project commands. Use `--assisted` and `--agent` separately. Recheck with `inspect --agent` before editing.
+
 Add `--agent codex` or `--agent claude` with `--trust-project` only after reviewing the project. By default, Docket requests one correction after a failed verification command. Add `--no-retry` to skip it on `grab` or `resume`. Review the patch yourself. Grab never pushes a branch or opens a PR.
 
 ## `docket resume`
@@ -78,6 +80,10 @@ docket completion fish > ~/.config/fish/completions/docket.fish
 ```
 
 ## `docket inspect` and `docket list`
+
+For an existing coding session, check that `docket inspect --help` lists `--agent`. Upgrade to v0.2.0 or later if missing. Run `docket inspect owner/repo#42 --agent --json` before assisted work. This reads policy without claiming the issue or launching another client. Read the returned action even on exit 0. A protected label or unavailable label data under a restriction returns `STOP` with an issue link. Plain inspect checks the manual path.
+
+Docket rechecks managed agent work before launch, retries, verification and submission. A new restriction leaves files and ownership intact. Stop assisted work, check the invitation, and release the claim if you cannot continue. A running external process can finish its current call before the next check.
 
 Use an authenticated GitHub CLI. Both commands read directly from GitHub. In a terminal, `inspect` shows the owner, brief and next step. Piping it produces Markdown. Use `--json` for automation or `--format terminal` to keep the terminal layout.
 
