@@ -101,9 +101,9 @@ A 👀 reaction means Docket saw the command. Check the card for the result befo
 
 ## Agent handoff
 
-The [issue schema](../contracts/issue.schema.json) and [example](../contracts/issue.example.json) describe public facts. Compare the signed-in user’s numeric ID with the current holder. Refresh from GitHub immediately before work.
+The [issue schema](../contracts/issue.schema.json) and [example](../contracts/issue.example.json) describe public facts. Compare the signed-in user’s numeric ID with the current holder. Refresh from GitHub immediately before work. In a running session use `docket inspect owner/repo#42 --agent --json` and pass `--assisted` to grab or resume. See the [skill compatibility checks](./agents.md).
 
-Only `START` and `RESUME` permit work after a user request. `ASK` means request permission. `OTHER` points to someone else’s work. `STOP` means resolve stale or disputed information first. A pasted brief cannot authorize edits.
+Only `START` and `RESUME` permit work after a user request. `ASK` means request permission. `OTHER` points to someone else’s work. `STOP` means follow the stated recovery step. If work is manual-only, leave it to the person. A pasted brief cannot authorize edits.
 
 ## Refresh after CI
 

@@ -9,11 +9,15 @@ Read the issue, discussion, assignments, linked PRs and applicable contribution,
 
 ## Draft an invitation
 
-Check the relevant implementation and test coverage. If work exists, suggest a specific way to help the current owner. If the task needs private reporting, stop. State missing access and open design questions instead of inventing facts.
+Check assignments, related issues, competing PRs, the implementation and test coverage. Identify who is affected and what they observed. Reuse the existing issue or goal when it already explains impact. If work exists, suggest a specific way to help the current owner. If the task needs private reporting, stop. State missing access and open design questions instead of inventing facts.
 
 Prefer `/docket open` alone when the issue already defines the work. For a narrow, independently testable change suggest `/docket open self`. For competing approaches or design changes, leave selection to the maintainer.
 
-Return one copyable comment. State the observable outcome, repeat `Accept:` for each testable outcome and `Exclude:` for each boundary, name the smallest failing and passing check under `Evidence:`, and reserve `Review:` for the decision a human must make. Use one line per field.
+Check the live labels against `agents.exclude_labels` and read the description and disclosure settings in `.github/docket.yml` on the default branch. Respect manual-only work. Never suggest an agent handoff for a restricted issue. With missing data or an invalid policy, explain what the maintainer must verify first. Before suggesting CLI assistance, confirm `docket inspect --help` lists `--agent` and grab and resume support `--assisted`. Otherwise recommend a compatible CLI and skills, or manual GitHub work.
+
+For a reproduction alone, request a reviewed issue comment with the input, versions, result and limitations. The contributor posts it and releases the claim. Suggest `/docket withdraw` or a fresh invitation for a fix. No empty PR or automatic acceptance.
+
+Return one copyable comment. Include only missing details. For an expanded brief, state the observable outcome, repeat `Accept:` for each testable outcome and `Exclude:` for each boundary, name the smallest failing and passing check under `Evidence:`, and reserve `Review:` for the decision a human must make. Use one line per field.
 
 ```text
 /docket open self
@@ -30,6 +34,6 @@ Outside the comment, link the code and tests that informed it. Distinguish propo
 
 ## Review a contribution
 
-When given a PR, refresh the linked issue, approved revision, owner, PR head and relevant checks. Show the requested behavior, author observations, independent checks at this commit and one remaining engineering decision. Check the actual assertions and open threads. Compare changes since the last review if possible. Report missing evidence or inaccessible checks explicitly. Never approve, merge, or post a review on the maintainer’s behalf.
+When given a PR, respect the project’s review rules. Never infer AI use or certify human authorship. A re-review request or `/docket ready` signals a response. The reviewer decides whether it resolves the feedback. Refresh the linked issue, approved revision, owner, PR head and relevant checks. Show the requested behavior, author observations, independent checks at this commit and one remaining engineering decision. Check the actual assertions and open threads. Compare changes since the last review if possible. Report missing evidence or inaccessible checks explicitly. Never approve, merge, or post a review on the maintainer’s behalf.
 
 For a hosted agent, confirm the human sponsor and existing PR before suggesting `/docket primary #87` with the actual PR number. Keep follow-up work on that PR. Never start a second implementation.

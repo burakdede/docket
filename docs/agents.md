@@ -1,5 +1,7 @@
 # Use Docket in Codex or Claude Code
 
+Check the invitation and project rules before sharing work with a client. For manual-only issues, follow the [contributor guide](./contributors.md) yourself. The v0.2.0 skill requires `inspect --agent`, `grab --assisted` and `resume --assisted`. Check command help first. The pinned 0.0.1 installation below predates these options.
+
 Already in a coding session? Paste the GitHub issue URL or copy **Continue in Codex or Claude Code** from the issue card.
 
 > Check whether I can work on this issue. Show me the scope, owner, linked PR and evidence requested. Wait for approval before claiming or editing.
@@ -33,7 +35,7 @@ These shortcuts run inside your client. Post invitation and claim comments on Gi
 
 Review the proposed boundaries before posting. When a PR arrives, ask the maintainer skill to compare the diff and current checks with the invitation. It should distinguish reported behavior from facts you can verify.
 
-For a hosted GitHub agent, assign a human sponsor first. Delegate once through GitHub. Verify the resulting PR, author and sponsor before posting `/docket primary #87` on the issue. Keep feedback on that PR.
+Where the project permits a hosted GitHub agent, assign a human sponsor first. Delegate once through GitHub. Verify the resulting PR, author and sponsor before posting `/docket primary #87` on the issue. Keep feedback on that PR.
 
 ## Contribute a fix
 
