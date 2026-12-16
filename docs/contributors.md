@@ -17,7 +17,9 @@ flowchart TD
     F -->|No| H[Reproduce the problem]
 ```
 
-**Before editing**, check the assignee and linked PRs. On `docket:available`, comment `/docket claim` and wait for your name and deadline. On `docket:ask`, propose an approach and wait for assignment. A copied comment can be stale. Give an agent the same issue, project instructions and limits you would use yourself.
+**Before editing**, check the assignee and linked PRs. On `docket:available`, comment `/docket claim` and wait for your name and deadline. On `docket:ask`, propose an approach and wait for assignment. A copied comment can be stale. Read the invitation’s project rules before involving an agent. If the label reserves the issue for manual work, you can still contribute yourself.
+
+In an existing session, use [the current contributor skill](./agents.md). It checks `inspect --agent` and uses `grab --assisted` or `resume --assisted` so it can work without launching another client. If the CLI lacks these options, upgrade both the CLI and skill or continue manually on GitHub.
 
 If you use the [CLI](./maintainers.md#install), replace the repository and issue number below. Only the last command requests a claim.
 
@@ -26,6 +28,10 @@ docket list owner/repo --state available
 docket inspect owner/repo#42 --json
 docket grab owner/repo#42
 ```
+
+## When the maintainer only wants a reproduction
+
+Review the input, versions and result for sensitive information. Post them on the issue with any limitations, then release your claim with `/docket release`. The maintainer can withdraw the invitation or invite a fix. No PR is needed.
 
 ## Show what changed
 
