@@ -15,7 +15,16 @@ Prefer `/docket open` alone when the issue already defines the work. For a narro
 
 Check the live labels against `agents.exclude_labels` and read the description and disclosure settings in `.github/docket.yml` on the default branch. Respect manual-only work. Never suggest an agent handoff for a restricted issue. With missing data or an invalid policy, explain what the maintainer must verify first. Before suggesting CLI assistance, confirm `docket inspect --help` lists `--agent` and grab and resume support `--assisted`. Otherwise recommend a compatible CLI and skills, or manual GitHub work.
 
-For a reproduction alone, request a reviewed issue comment with the input, versions, result and limitations. The contributor posts it and releases the claim. Suggest `/docket withdraw` or a fresh invitation for a fix. No empty PR or automatic acceptance.
+A manual-only label still permits a maintainer to invite a human with `/docket open`. It restricts assistance on the task. For reproduction only, give the maintainer this exact comment to review and post.
+
+```text
+/docket open
+Goal: Reproduce this issue manually.
+Exclude: Code changes and pull requests.
+Evidence: Post an issue comment with the input, versions, observed result and limitations.
+```
+
+The human contributor reviews and posts the result, then releases the claim. The maintainer can withdraw the invitation or invite a fix separately. Keep these instructions outside the command. Docket rejects free text after the opening line. Every additional line must start with `Goal:`, `Accept:`, `Exclude:`, `Evidence:` or `Review:`.
 
 Return one copyable comment. Include only missing details. For an expanded brief, state the observable outcome, repeat `Accept:` for each testable outcome and `Exclude:` for each boundary, name the smallest failing and passing check under `Evidence:`, and reserve `Review:` for the decision a human must make. Use one line per field.
 
