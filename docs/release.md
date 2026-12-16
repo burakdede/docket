@@ -33,13 +33,17 @@ Require at least 95% lines and functions. Compare the workflow files against v0.
 
 A maintainer opens one invitation. A different account forks the repository, requests ownership and opens a draft with a closing link. Check that the CLI and issue agree before editing.
 
-Request changes and push a revision. Verify the same review card follows the head, ignores a late check on the old commit and keeps contributor observations separate from CI. Test manual linking, reassignment, a missed update, withdrawal and removal. Retain sanitized event examples and run links. Keep tokens and private payloads out of fixtures.
+For a restricted issue confirm assisted inspection stops and manual work can proceed. Expect the draft in the author queue. Mark it ready while CI runs. Let the PR signal finish first. Confirm checking changes to review on CI completion alone. Save both run links and the head SHA.
+
+Request changes, confirm the author queue and push a revision from the same fork branch. Request another review and verify the handoff. Verify the same review card follows the head, ignores a late check on the old commit and keeps contributor observations separate from CI. Test manual linking, reassignment, a missed update, withdrawal and removal. Merge and confirm both cards reconcile. Retain sanitized event examples, run links and screenshots with permission. Keep tokens and private payloads out of fixtures.
 
 ## Client compatibility
 
 ### v0.2.0 verification
 
-Tested [the packaged candidate](https://github.com/burakdede/docket/commit/9636812405d58178321cbcce2071e55fbd1c6c2b) on Node 24. The [Action](https://github.com/burakdede/docket/commit/1e837bf603bdd206a9362781601c589adda4a34f) and [skills](https://github.com/burakdede/docket/commit/fce54f0876a0392e580eae51ebbf050b28493a60) have separate pins. [Linux and macOS checks](https://github.com/burakdede/docket/actions/runs/49815693081) cover type checking, bundle identity, full tests with coverage and packing.
+The [current Action](https://github.com/burakdede/docket/commit/a64da250fb0575347f7d3c7713d6ef61499cab10) excludes generated summaries from evidence. See [the release checklist](https://github.com/burakdede/docket/issues/67) for the latest package checks.
+
+Earlier tests covered [the packaged candidate](https://github.com/burakdede/docket/commit/9636812405d58178321cbcce2071e55fbd1c6c2b) on Node 24. The [Action](https://github.com/burakdede/docket/commit/1e837bf603bdd206a9362781601c589adda4a34f) and [skills](https://github.com/burakdede/docket/commit/fce54f0876a0392e580eae51ebbf050b28493a60) have separate pins. [Linux and macOS checks](https://github.com/burakdede/docket/actions/runs/49815693081) cover type checking, bundle identity, full tests with coverage and packing.
 
 | Check | Result and boundary |
 | --- | --- |

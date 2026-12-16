@@ -367,3 +367,31 @@ it("keeps disclosure acknowledgement separate from viewing evidence and publicat
     assert.equal(draft.body, "My disclosure");
   }
 });
+
+it("rejects ambiguous or renamed CI triggers and quotes the chosen name as data", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "docket-triggers-"));
+  try {
+    const folder = join(cwd, ".github/workflows");
+    mkdirSync(folder, { recursive: true });
+    const name = "Build: [node, macOS] $&";
+    const source = "name: " + JSON.stringify(name) + "\non: [pull_request]";
+    writeFileSync(join(folder, "build.yml"), source);
+    writeFileSync(join(folder, "duplicate.yml"), source);
+    writeFileSync(join(folder, "invalid.yml"), "name: [");
+    writeFileSync(join(folder, "loop.yml"), "name: Docket\non: pull_request");
+    assert.deepEqual(initRepository({ cwd, dryRun: true }).available, []);
+    assert.throws(() => initRepository({ cwd, ciWorkflow: [name] }), /unique/);
+    rmSync(join(folder, "duplicate.yml"));
+    const plan = initRepository({ cwd, ciWorkflow: [name, name] });
+    assert.deepEqual(plan.triggers, ["Docket PR signal", name]);
+    const file = join(folder, "docket.yml");
+    const writer = readFileSync(file, "utf8");
+    assert.deepEqual(parseYaml(writer).on.workflow_run.workflows, plan.triggers);
+    assert.deepEqual(initRepository({ cwd }).triggers, plan.triggers);
+    writeFileSync(join(folder, "build.yml"), "name: Renamed\non: pull_request");
+    assert.throws(() => initRepository({ cwd }), /renamed/);
+    assert.equal(readFileSync(file, "utf8"), writer);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

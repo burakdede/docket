@@ -46,7 +46,9 @@ Checks Git, GitHub authentication and the installed Codex and Claude Code comman
 
 ## `docket init`
 
-Run `docket init --dry-run` at the repository root to inventory workflow changes. Run `docket init` to prepare [the two workflows](./maintainers.md#install). The old `--workflows` flag is deprecated.
+Run `docket init --dry-run` at the repository root to inventory workflow changes. Run `docket init` to prepare [the two workflows](./maintainers.md#install). For required GitHub Actions jobs, preview `docket init --dry-run --ci-workflow "CI" "Integration tests"` with your own workflow names, then remove `--dry-run` to install. The old `--workflows` flag is deprecated.
+
+The list includes named `pull_request` workflows. Select only the ones behind your configured checks. Docket cannot infer the parent workflow from a job name. For an existing writer, unnamed workflows or unsupported YAML, [review the trigger list manually](./invitations.md#refresh-after-ci).
 
 Add `--local` for optional local checks in `.specify/gates.yml`. Review the detected commands before trusting a project. Existing configuration and instructions remain untouched.
 

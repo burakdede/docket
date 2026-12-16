@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { projectIssue, publisher, write, type Snapshot, type Write } from "../../src/action/project.js";
 import { latestChecks } from "../../src/github/review.js";
+import { route } from "../../src/action/route.js";
 import { projectReview } from "../../src/action/review.js";
 import { parsePolicy } from "../../src/core/policy.js";
 import { findCard } from "../../src/core/card.js";
@@ -173,6 +174,15 @@ it("reuses the review thread and separates reports, provider checks and human de
   assert.doesNotMatch(limited.body, /TODO/);
   data.body = "## Evidence\nCount 0 to 2 @team";
   const policy = parsePolicy("version: 1\nchecks: [{ app_id: 2, name: test }]");
+  check.status = "in_progress";
+  project(policy);
+  assert.equal(updates.pop()!.status, "checking");
+  const repository = { full_name: "acme/project", private: false, default_branch: "main" };
+  const issues = route("workflow_run", repository.full_name, {
+    repository, action: "completed", workflow_run: { head_sha: sha, pull_requests: [{ number: pr.number }] },
+  }, { managedIssues: () => [], linkedIssues: number => number === pr.number ? [snapshot.facts.issue] : [] });
+  assert.deepEqual(issues, [snapshot.facts.issue]);
+  check.status = "completed";
   project(policy);
   assert.equal(updates[1]?.status, "review");
   assert.match(updates[1]!.body, /Count 0 to 2/);

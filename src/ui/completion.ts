@@ -35,7 +35,7 @@ _docket_completions() {
 
   case "\${COMP_WORDS[1]}" in
     init)
-      COMPREPLY=( $(compgen -W "--local --dry-run --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--local --dry-run --ci-workflow --help" -- "\${cur}") )
       ;;
     verify)
       COMPREPLY=( $(compgen -W "--base --trust-project --evidence --trust-base-config --output --json --help" -- "\${cur}") )
@@ -91,7 +91,7 @@ _docket() {
     args)
       case $line[1] in
         init)
-          _arguments '--workflows[Copy GitHub Actions workflow templates into .github/workflows]' '--local[Add local checks]' '--dry-run[Inspect conflicts]'
+          _arguments '*--ci-workflow[Refresh after CI]:workflow:' '--workflows[Copy GitHub Actions workflow templates into .github/workflows]' '--local[Add local checks]' '--dry-run[Inspect conflicts]'
           ;;
         verify)
           _arguments '--base[Base git ref]:ref:' '--trust-project[Allow project commands]' '--evidence[Observation]:text:' '--trust-base-config[Load gates.yml from base git ref]' '--output[Write JSON gate report to path]:file:_files' '--json[Print JSON report to stdout]'
@@ -135,6 +135,7 @@ complete -c docket -n '__fish_use_subcommand' -a 'completion' -d 'Print shell co
 
 complete -c docket -n '__fish_seen_subcommand_from submit' -l body-file -r -F -d 'Contributor PR body'
 complete -c docket -n '__fish_seen_subcommand_from inspect' -l agent -d 'Check assistance rules'
+complete -c docket -n '__fish_seen_subcommand_from init' -l ci-workflow -r -d 'Refresh after CI'
 complete -c docket -n '__fish_seen_subcommand_from init' -l workflows -d 'Copy GitHub Actions workflow templates'
 complete -c docket -n '__fish_seen_subcommand_from verify grab resume' -l trust-project -d 'Allow project commands'
 complete -c docket -n '__fish_seen_subcommand_from verify' -l evidence -r -d 'Observation'

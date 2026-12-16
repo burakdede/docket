@@ -67,3 +67,40 @@ it("previews only compatible paths without importing local commands or lease set
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+it("previews CI gaps and subscribes only to selected PR workflows", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "docket-ci-"));
+  const run = (...args: string[]) => execFileSync("node", [join(process.cwd(), "dist/cli.js"), "init", ...args],
+    { cwd, encoding: "utf8", stdio: "pipe" });
+  try {
+    const folder = join(cwd, ".github/workflows");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(cwd, ".github/docket.yml"), "version: 1\nchecks: [{app_id: 2, name: test}]");
+    writeFileSync(join(folder, "ci.yml"), "name: CI\non: [push, pull_request]");
+    writeFileSync(join(folder, "test.yaml"), 'name: "Integration: tests"\non:\n  pull_request:');
+    writeFileSync(join(folder, "deploy.yml"), "name: Deploy\non: release");
+    writeFileSync(join(folder, "docs.yml"), "name: Docs\non: pull_request");
+    const writer = join(folder, "docket.yml");
+    const preview = run("--dry-run");
+    assert.match(preview, /CI.*Integration: tests/);
+    assert.match(preview, /test.*--ci-workflow/);
+    assert.doesNotMatch(preview, /Deploy/);
+    for (const name of ["Docket", "Deploy", "missing", "CI\npermissions: write-all"]) {
+      assert.throws(() => run("--ci-workflow", name), { status: 2 });
+    }
+    const args = ["--ci-workflow", "CI", "--ci-workflow", "Integration: tests"];
+    assert.match(run("--dry-run", ...args), /workflow_run.*CI.*Integration: tests/);
+    assert.ok(!existsSync(writer));
+    run(...args);
+    const content = readFileSync(writer, "utf8");
+    assert.deepEqual(parse(content).on.workflow_run, {
+      workflows: ["Docket PR signal", "CI", "Integration: tests"], types: ["completed"],
+    });
+    assert.match(run(...args), /no new workflows/);
+    assert.match(run(), /no new workflows/);
+    assert.throws(() => run("--ci-workflow", "Docs"), { status: 2 });
+    assert.equal(readFileSync(writer, "utf8"), content);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
