@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { api, githubReader } from "../../src/github/read.js";
 import { registerReads } from "../../src/github/commands.js";
 import { replay, type History } from "../../src/core/history.js";
-import { parsePolicy } from "../../src/core/policy.js";
+import { nextAction } from "../../src/core/decision.js";
+import { evaluateAccess, parsePolicy } from "../../src/core/policy.js";
 
 const owner = { id: 1, login: "sam", type: "User" };
 const lee = { id: 2, login: "lee", type: "User" };
@@ -86,6 +87,40 @@ it("resolves current ID, policy and the sole closing target", () => {
   const revoked = githubReader(repo, (path) => path.endsWith("permission")
     ? { user: lee, permission: "admin" } : request(path), links);
   assert.equal(revoked.inspect(42), undefined);
+});
+
+it("applies the same assistance restriction regardless of host identity", () => {
+  const host = { id: "host:lee", labels: ["Mentorship"] };
+  const reader = githubReader(repo, path => path.endsWith("/issues/42")
+    ? { ...request(path) as object, labels: host.labels.map(name => ({ name })) } : request(path), links);
+  const { facts } = reader.inspect(42)!;
+  const excluded = ["mentorship"];
+  assert.deepEqual(evaluateAccess(facts.labels, "agent", excluded), evaluateAccess(host.labels, "agent", excluded));
+  assert.equal(evaluateAccess(facts.labels, "manual", excluded).allowed, true);
+  assert.equal(nextAction(facts, owner.id, Date.now()), "OTHER");
+  assert.equal(nextAction(facts, lee.id, Date.now()), "RESUME");
+});
+
+it("stops reads with one safe policy diagnostic before inspecting an issue", async (t) => {
+  const previous = process.exitCode;
+  const output = t.mock.method(console, "log", () => {});
+  const bad = Buffer.from("version: 1\ncontributions: {description: private-value}").toString("base64");
+  try {
+    for (const args of [["inspect", repo + "#42"], ["list", repo]]) {
+      const program = new Command();
+      registerReads(program, () => githubReader(repo, path => path.endsWith("/blobs/file")
+        ? { content: bad, encoding: "base64" } : request(path), links), () => lee);
+      await program.parseAsync(["node", "docket", ...args, "--json"]);
+      const result = JSON.parse(output.mock.calls.at(-1)!.arguments[0]);
+      assert.equal(result.action, "STOP");
+      assert.match(result.reason, /contributions\.description/);
+      assert.doesNotMatch(result.reason, /private-value/);
+      assert.equal(process.exitCode, 5);
+    }
+    assert.equal(output.mock.callCount(), 2);
+  } finally {
+    process.exitCode = previous;
+  }
 });
 
 it("renders CLI reads and refuses unknown inputs and missing credentials", async (t) => {

@@ -1,3 +1,4 @@
+import { PolicyError } from "../core/policy.js";
 import { terminalIssue, terminalList } from "../ui/invitations.js";
 import type { Command } from "commander";
 import { z } from "zod";
@@ -39,8 +40,8 @@ export function registerReads(program: Command, reader = githubReader, request =
         if (json) console.log(JSON.stringify({ ...issue, action }));
         else if (opts.format === "terminal") console.log(terminalIssue(owner + "/" + repo, issue, action));
         else console.log(markdownBrief(issue, action));
-      } catch {
-        stop(json, 5, "Unable to verify ownership. Check GitHub access and retry.");
+      } catch (error) {
+        stop(json, 5, error instanceof PolicyError ? error.message : "Unable to verify ownership. Check GitHub access and retry.");
       }
     });
 
@@ -78,8 +79,8 @@ export function registerReads(program: Command, reader = githubReader, request =
           }
           console.log(lines.join("\n\n"));
         }
-      } catch {
-        stop(!!opts.json, 5, "Unable to read invitations. Check GitHub access and retry.");
+      } catch (error) {
+        stop(!!opts.json, 5, error instanceof PolicyError ? error.message : "Unable to read invitations. Check GitHub access and retry.");
       }
     });
 }

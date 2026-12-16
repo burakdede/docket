@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { PolicyError } from "./core/policy.js";
 import { AgentFailure, probeAgent } from "./agent/adapters.js";
 import { execFileSync } from "node:child_process";
 import { lstatSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -344,7 +345,8 @@ Examples:
         if (opts.json) console.log(JSON.stringify(preview));
         if (url) console.log(url);
         else process.exitCode = 6;
-      } catch {
+      } catch (error) {
+        if (error instanceof PolicyError) return stop(!!opts.json, 5, error.message);
         process.exitCode = 5;
         const reason = "Check your workspace, GitHub access, template and verified evidence before retrying.";
         if (opts.json) console.log(JSON.stringify({ reason }));
@@ -410,6 +412,7 @@ if (isMain) {
   createProgram(json)
     .parseAsync()
     .catch((err: unknown) => {
+      if (err instanceof PolicyError) return stop(json, 5, err.message);
       if (err instanceof CommanderError) {
         if (err.exitCode !== 0) stop(json, 2, "Invalid arguments. Check the command help.");
         return;

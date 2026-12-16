@@ -1,3 +1,4 @@
+import { PolicyError } from "../core/policy.js";
 import { execFileSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
@@ -111,7 +112,8 @@ export async function executeWork(input: string, release: boolean, opts: Options
     const message = [brief, feedback, "Workspace " + worktreePath].filter(Boolean).join("\n\n");
     if (!agent) return { code: 0, message, worktreePath, baseRef, facts, pr };
     return assist(target, live, worktreePath, work, message, { agent, maxTurns, retry: opts.retry }, deps);
-  } catch {
+  } catch (error) {
+    if (error instanceof PolicyError) return stop(5, error.message);
     if (opts.resume) return stop(5, "Could not confirm the PR or a matching workspace. Local files preserved. Check git status, the PR author and the latest commit on GitHub before retrying.");
     return stop(5, "Could not confirm GitHub or workspace state. Inspect local files and retry.");
   }
