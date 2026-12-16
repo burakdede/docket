@@ -14,20 +14,54 @@ const author = { id: 1, login: "sam", type: "User" };
 const bot = { id: 41898282, login: "github-actions[bot]", type: "Bot" };
 const at = "2026-01-01T00:00:00Z";
 const open = { id: 1, body: "/docket open", user: author, created_at: at, updated_at: at };
-function inspect(comments: Comment[], body = "Original"): Snapshot {
+function inspect(comments: Comment[], body = "Original", config?: string, labels?: string[]): Snapshot {
   const repository = "acme/project";
   const request = (path: string) => {
     if (path.endsWith("project")) return { id: 1, private: false, default_branch: "main" };
-    if (path.endsWith("main")) return { tree: [], truncated: false };
+    if (path.endsWith("main")) return { tree: config ? [{ path: ".github", sha: "tree" }] : [], truncated: false };
+    if (path.endsWith("/tree")) return { tree: [{ path: "docket.yml", sha: "file" }], truncated: false };
+    if (path.endsWith("/file")) return { content: Buffer.from(config!).toString("base64"), encoding: "base64" };
     if (path.endsWith("permission")) return { user: author, permission: "admin" };
     if (path.includes("comments?")) return comments;
     if (path.includes("events?")) return [];
-    return { title: "Test", body, state: "open", assignees: [] };
+    return { title: "Test", body, state: "open", assignees: [], labels: labels?.map(name => ({ name })) };
   };
   return githubReader(repository, request, {
     managedIssues: () => [], linkedIssues: () => [], closingIssues: () => [], relatedPulls: () => [],
   }).inspect(42)!;
 }
+
+it("updates one invitation from live rules without changing manual eligibility", () => {
+  const comments: Comment[] = [{ ...open, body: "/docket open self" }];
+  const config = "version: 1\nagents: {exclude_labels: [starter]}\n" +
+    "contributions: {description: human, ai_disclosure: required}";
+  function refresh(labels?: string[]) {
+    const snapshot = inspect(comments, "Original", config, labels);
+    projectIssue(snapshot, (_, state, body) => {
+      assert.equal(state, "available");
+      comments[1] = { ...open, user: bot, id: 2, body };
+    });
+    return comments[1]!.body;
+  }
+  const allowed = refresh([]);
+  assert.match(allowed, /Continue in Codex/);
+  const restricted = refresh(["Starter"]);
+  assert.match(restricted, /manual work/);
+  assert.match(restricted, /own words/);
+  assert.match(restricted, /disclosure/);
+  assert.ok(restricted.indexOf("manual work") < restricted.indexOf("/docket claim"));
+  assert.match(restricted, /72 hours/);
+  assert.doesNotMatch(restricted, /Codex|Claude/);
+  assert.equal(refresh(["Starter"]), restricted);
+  assert.match(refresh(), /Cannot confirm issue labels/);
+  assert.doesNotMatch(refresh(), /Codex|Claude/);
+  assert.match(refresh([]), /Continue in Codex/);
+  projectIssue(inspect([open], "Original", config, ["starter"]), (_, state, body) => {
+    assert.equal(state, "ask");
+    assert.match(body, /wait for assignment/);
+    assert.doesNotMatch(body, /Codex|Claude/);
+  });
+});
 
 it("recovers a lost POST response without duplicating a card or touching foreign labels", () => {
   const comments: Comment[] = [open];

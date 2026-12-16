@@ -7,6 +7,13 @@ it("keeps all mutations in the resolved issue queue without a fork checkout", ()
   const source = readFileSync("templates/docket.yml", "utf8");
   const workflow = parse(source);
   const { route, reconcile } = workflow.jobs;
+  for (const path of ["templates/docket.yml", ".github/workflows/docket.yml"]) {
+    const writer = parse(readFileSync(path, "utf8"));
+    for (const event of ["labeled", "unlabeled"]) assert.ok(writer.on.issues.types.includes(event));
+    assert.match(writer.jobs.route.if, /github.event.label.name/);
+    assert.deepEqual(writer.on.push.paths, [".github/docket.yml"]);
+    assert.equal(writer.jobs.route.steps[0].uses, writer.jobs.reconcile.steps[0].uses);
+  }
   assert.equal(workflow.permissions.issues, "read");
   assert.equal(reconcile.permissions.issues, "write");
   assert.equal(reconcile.permissions.contents, "read");
