@@ -9,6 +9,26 @@ Build from a clean checkout with Node.js 24. Follow the [development checks](../
 3. Verify [rollback](./rollback.md). Complete the [two-account drill](#two-account-drill) before claiming verified fork support.
 4. Confirm scope ownership, registry availability and a matching version tag. Release CI verifies the package without publishing it.
 
+## v0.2.0 candidate scope
+
+Ship the contributor and reviewer workflow without the optional regression comparison. The two-reporter and isolation checks in [#61](https://github.com/burakdede/docket/issues/61) have no complete candidate evidence. Keep the existing local gates. No additional recipes, test replays, parser dependencies or comparison flags are part of this candidate. The existing `preview` command still samples GitHub PRs.
+
+Before updating the installer, take the full commit ID of the merged, reviewed Action. Verify that both installed writer steps use that commit. Check the skill revision separately. If the bundle or its inputs change, repeat this gate and refresh both writer references.
+
+On Node 24, run the following from the clean candidate on macOS and Linux.
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+npm run test:coverage
+npm run build:action
+git diff --exit-code -- action
+npm pack --dry-run
+```
+
+Require at least 95% lines and functions. Compare the workflow files against v0.0.1. The signal has no permissions and performs no checkout. Only reconciliation has issue and pull request write permissions. The writer reads GitHub data and runs the pinned Action. Never run PR code, comment text or downloaded artifacts in that job. Confirm label changes refresh the invitation without a status-label loop.
+
 ## Two-account drill
 
 A maintainer opens one invitation. A different account forks the repository, requests ownership and opens a draft with a closing link. Check that the CLI and issue agree before editing.
