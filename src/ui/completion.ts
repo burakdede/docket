@@ -44,10 +44,10 @@ _docket_completions() {
       COMPREPLY=( $(compgen -W "--agent --format --json --help" -- "\${cur}") )
       ;;
     grab)
-      COMPREPLY=( $(compgen -W "--no-wait --trust-project --agent --no-retry --max-turns --json --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--no-wait --trust-project --assisted --agent --no-retry --max-turns --json --help" -- "\${cur}") )
       ;;
     resume)
-      COMPREPLY=( $(compgen -W "--trust-project --agent --no-retry --max-turns --json --help" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "--trust-project --assisted --agent --no-retry --max-turns --json --help" -- "\${cur}") )
       ;;
     *)
       COMPREPLY=( $(compgen -W "--help" -- "\${cur}") )
@@ -97,10 +97,10 @@ _docket() {
           _arguments '--agent[Check assistance rules]' '--format[Output format]:format:(terminal markdown json)' '--json[Print JSON]'
           ;;
         grab)
-          _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
+          _arguments '--no-wait[Return after requesting a claim]' '--trust-project[Allow project commands]' '--assisted[Use the current agent session]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
           ;;
         resume)
-          _arguments '--trust-project[Allow project commands]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
+          _arguments '--trust-project[Allow project commands]' '--assisted[Use the current agent session]' '--agent[Local coding agent CLI]:agent:(claude codex)' '--no-retry[Skip the second agent run]' '--max-turns[Claude turns per attempt]:turns:' '--json[Print JSON]'
           ;;
         completion)
           _arguments '1:shell:(bash zsh fish)'
@@ -136,6 +136,7 @@ complete -c docket -n '__fish_seen_subcommand_from verify' -l trust-base-config 
 complete -c docket -n '__fish_seen_subcommand_from verify' -l output -d 'Write JSON report to path' -r
 complete -c docket -n '__fish_seen_subcommand_from verify' -l json -d 'Print JSON report to stdout'
 complete -c docket -n '__fish_seen_subcommand_from grab' -l no-wait -d 'Return after requesting a claim'
+complete -c docket -n '__fish_seen_subcommand_from grab resume' -l assisted -d 'Use the current agent session'
 complete -c docket -n '__fish_seen_subcommand_from grab resume' -l agent -d 'Coding agent (claude | codex)' -xa 'claude codex'
 complete -c docket -n '__fish_seen_subcommand_from grab resume' -l no-retry -d 'Skip the second agent run'
 complete -c docket -n '__fish_seen_subcommand_from grab resume' -l max-turns -d 'Claude turns per attempt' -r

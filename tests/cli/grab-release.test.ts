@@ -22,7 +22,7 @@ function fixture() {
   const calls: string[] = [];
   const deps: WorkServices = {
     wait: async () => {},
-    remember: () => {},
+    remember: (_, work) => work,
     recordVerification: (_, work, __, report) => ({
       ...report, contract_hash: work.digest, scope: { state: "unscoped" as const, paths: report.paths },
     }),
@@ -59,6 +59,7 @@ it("checks agent access before claims, resume, launch and retries while keeping 
     const result = await executeWork(input, false, { ...opts, resume: action === "RESUME" }, deps);
     assert.match(result.message, /manual work.*issue/);
   }
+  assert.equal((await executeWork(input, false, { ...opts, assisted: true }, deps)).code, 2);
   assert.deepEqual(calls, []);
   deps.current = () => denied;
   assert.equal((await executeWork(input, false, {}, deps)).code, 0);

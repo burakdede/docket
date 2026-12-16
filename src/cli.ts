@@ -309,6 +309,7 @@ Examples:
     if (name !== "release") {
       if (name === "grab") command.option("--no-wait", "Return after requesting a claim");
       command.description(name === "grab" ? "Check ownership and prepare a local workspace" : "Continue the primary PR with review feedback")
+        .option("--assisted", "Use an existing agent session without launching a client")
         .option("--agent <name>", "Run codex or claude locally")
         .option("--no-retry", "Skip the second agent run after a failed verification command")
         .option("--max-turns <n>", "Claude turn limit", "25")

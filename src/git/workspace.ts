@@ -8,6 +8,7 @@ export const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const context = z.object({
   pr: z.object({ number: z.int().positive(), head: sha, branch: z.string() }).optional(),
   issue: z.string(), base: sha, actor: z.int().positive(), repo: z.int().positive(),
+  assisted: z.boolean().optional(),
   revision: z.int().positive(), digest: z.string(), agent: z.enum(["codex", "claude"]).optional(),
 });
 export type Context = z.infer<typeof context>;
@@ -31,7 +32,9 @@ export function remember(cwd: string, input: Context) {
   if (prior && (prior.repo !== input.repo || prior.actor !== input.actor || prior.issue !== input.issue)) {
     throw new Error("Different workspace identity");
   }
-  writeFileSync(path, JSON.stringify(context.parse({ ...input, agent: input.agent ?? prior?.agent })), { mode: 0o600 });
+  const work = context.parse({ ...input, agent: input.agent ?? prior?.agent, assisted: prior?.assisted || input.assisted });
+  writeFileSync(path, JSON.stringify(work), { mode: 0o600 });
+  return work;
 }
 
 export function workspace(cwd: string) {
