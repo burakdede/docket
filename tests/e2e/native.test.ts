@@ -39,7 +39,7 @@ it("runs the packaged Action through opt-in, draft, review, revision and unlink"
   const owner = { id: 1, login: "sam", type: "User" };
   const labels = [{ name: "existing", description: null }];
   let state = { owner, issue: [] as Comment[], pr: [] as Comment[], issueLabels: labels, prLabels: labels,
-    receipts: [] as string[], requested: false, last: 10, labels, draft: true, linked: false, body: "" };
+    receipts: [] as string[], requested: "", last: 10, labels, draft: true, linked: false, body: "" };
   function run(event = "issues") {
     writeFileSync(file, JSON.stringify(state));
     execFileSync(process.execPath, [resolve("action/index.mjs")], { cwd, stdio: "pipe", env: {
@@ -84,7 +84,7 @@ it("runs the packaged Action through opt-in, draft, review, revision and unlink"
     assert.equal(state.prLabels.at(-1)?.name, "docket:review");
     assert.equal(state.issue[1]!.id, card);
     assert.match(state.issue[1]!.body, /revision 2/);
-    state.requested = true;
+    state.requested = new Date(Date.now() - 60000).toISOString();
     const at = new Date().toISOString();
     const ready = { id: ++state.last, user: { ...owner, id: 8, login: "guest" },
       body: "/docket ready", created_at: at, updated_at: at };

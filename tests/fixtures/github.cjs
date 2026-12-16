@@ -35,7 +35,7 @@ else if (query) {
       draft: state.draft, base: { ref: "main" }, head: { sha: state.head ?? "a".repeat(40), ref: "fix-count", repo: { full_name: "lee/project" } }, body: state.body, changed_files: 1 },
     "/pulls/87/files": [{ filename: "count.ts", status: "added" }],
     "/pulls/87/reviews": state.requested ? [{ user: { id: 4 }, state: "CHANGES_REQUESTED", body: "Include ignored files",
-      submitted_at: new Date(Date.now() - 60000).toISOString(), commit_id: state.head ? state.base : null }] : [],
+      submitted_at: state.requested, commit_id: state.head ? state.base : null }] : [],
     "/labels": state.labels,
     "/issues/42/comments": state.issue,
     "/issues/87/comments": state.pr,

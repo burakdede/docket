@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { parseCommand } from "../core/invitation.js";
 import { findCard, marker } from "../core/card.js";
@@ -10,8 +11,11 @@ import { currentChecks, outstandingReviews } from "../github/review.js";
 import { api, commentSchema } from "../github/read.js";
 import { cardMetadata, type publisher, type Snapshot } from "./project.js";
 
-function plain(value: string) {
-  return value.replace(/\s+/g, " ").replace(/[\\`*_{}[\]()<>!#|~]/g, "\\$&");
+function plain(value: string, limit = 180) {
+  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ")
+    .replace(/\s+/g, " ").trim();
+  const excerpt = clean.length > limit ? clean.slice(0, limit) + "…" : clean;
+  return excerpt.replace(/&/g, "&amp;").replace(/[\\`*_{}[\]()<>!#|~]/g, "\\$&").replaceAll("@", "@\u200b");
 }
 
 const id = z.int().positive();
@@ -40,11 +44,13 @@ export function projectReview(
   publish: ReturnType<typeof publisher>,
   read = api,
   now = Date.now(),
+  refresh?: () => Snapshot | null | undefined,
 ) {
   const root = `repos/${repository}`;
   const path = `${root}/pulls/${pr.number}`;
   const url = `https://github.com/${repository}/pull/${pr.number}`;
-  const comments = z.array(commentSchema).parse(read(`${root}/issues/${pr.number}/comments?per_page=100`, true));
+  const readComments = () => z.array(commentSchema).parse(read(`${root}/issues/${pr.number}/comments?per_page=100`, true));
+  const comments = readComments();
   const { facts, invitation } = snapshot;
   const previous = findCard(comments, facts.issue);
   const metadata = cardMetadata(snapshot);
@@ -70,7 +76,8 @@ export function projectReview(
     }
   }
   const paths = inspectScope(files, data.changed_files, complete, facts.scope ? policy.scopes[facts.scope] : undefined);
-  const reviews = z.array(review).parse(read(`${path}/reviews?per_page=100`, true));
+  const readReviews = () => z.array(review).parse(read(`${path}/reviews?per_page=100`, true));
+  const reviews = readReviews();
   const outstanding = outstandingReviews(reviews);
   const ready = comments.findLast((entry) => entry.user.type === "User" && entry.created_at === entry.updated_at &&
     parseCommand("created", entry.user.type, entry.body)?.kind === "ready" &&
@@ -98,15 +105,15 @@ export function projectReview(
     outside: paths.outside ?? [], evidence: !!evidence?.reports.length,
     checks, waitingMs: now - Date.parse(since),
   });
-  const reviewed = reviews.at(-1)?.commit_id;
+  const reviewed = reviews.findLast(item => item.commit_id && item.state !== "PENDING")?.commit_id;
   let comparison;
   let summary;
   if (reviewed && reviewed !== head) {
     let link: string | null = null;
     try {
       const delta = changes.parse(read(`${root}/compare/${reviewed}...${head}`));
-      link = delta.html_url;
       if (delta.status === "ahead") {
+        link = `https://github.com/${repository}/compare/${reviewed}...${head}`;
         const commits = delta.total_commits === 1 ? "1 commit" : delta.total_commits + " commits";
         summary = [
           `**Changes since review** · ${commits}${delta.files.length > 5 ? " · first 5 files" : ""}`,
@@ -118,30 +125,60 @@ export function projectReview(
     }
     comparison = reviewComparison(url, reviewed, head, link);
   }
-  const signals = checks.map((check) => check.url
-    ? `[${check.name}](${check.url}) ${check.signal}` : `${check.name} ${check.signal}`);
+  const signals = checks.slice(0, 5).map(check => {
+    const name = plain(check.name, 50);
+    const safe = check.url && check.url.length <= 512 && check.url.startsWith("https://github.com/") && !/[()<>\\\s]/.test(check.url);
+    return safe ? `[${name}](${check.url}) ${check.signal}` : `${name} ${check.signal}`;
+  });
+  if (checks.length > 5) signals.push(`+${checks.length - 5} more`);
   const count = `${data.changed_files} ${data.changed_files === 1 ? "file" : "files"}`;
   const scope = paths.state === "unscoped" ? "No path scope configured" : `Scope: ${paths.state}`;
   const title = {
     review: "Ready for review", checking: "Waiting for CI", author: "Awaiting author",
     attention: "Maintainer input needed", retired: "Review retired",
   }[response.queue];
+  const reports = evidence?.reports.join(" ") ?? "";
+  const limits = evidence?.limitations.join(" ") ?? "";
+  const invitationUrl = `https://github.com/${repository}/issues/${facts.issue}#issuecomment-${invitation.sourceId}`;
+  const question = invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" ");
+  const names = files.slice(0, 3).map(file => plain(file.filename, 45)).join(", ");
+  const links = [
+    `[Diff](${url}/files)`, `[Checks](${url}/checks)`,
+    comparison && `[${comparison.text}](${comparison.url})`, `[Invitation](${invitationUrl})`,
+  ].filter(Boolean);
+  const overview = [
+    response.queue !== "review" && `**Next · ${response.nextActor}** — ${plain(response.reasons.join(". "), 400)}`,
+    `**Goal** — ${plain(facts.goal)}`,
+    `**Changed** — ${count} at ${head.slice(0, 7)} · ${scope}${names ? " · " + names : ""}`,
+    `**Requested** — ${plain(facts.evidence)}`,
+    reports ? `**Contributor reports** (freshness ${response.report.freshness}) — ${plain(reports)}` : "**Contributor report** — No observation supplied.",
+    limits && `**Reported limitations** — ${plain(limits, 280)}`,
+    `**GitHub CI** — ${signals.join(", ") || "CI not evaluated by Docket."}`,
+    `**Reviewer decides** — ${plain(question)}`,
+    outstanding.length && `**Changes requested** — ${outstanding.length} outstanding${requestedChanges ? "" : " · response ready"}`,
+  ].filter(Boolean).join("\n");
   const body = [
     prefix,
-    `### ${title} · #${pr.number} → #${facts.issue} · revision ${facts.revision}`,
-    facts.holder_login && `**Owner** · ${plain(facts.holder_login)}`,
-    `**[Goal](https://github.com/${repository}/issues/${facts.issue}#issuecomment-${invitation.sourceId})** · ${plain(facts.goal)}`,
-    facts.acceptance && "**Acceptance criteria**\n" + facts.acceptance.map((item) => "- " + plain(item)).join("\n"),
-    `**Requested** · ${plain(facts.evidence)}`,
-    `**Observed** · [${count} at ${head.slice(0, 7)}](${url}/files). ${scope}. ${signals.join(", ") || "CI not evaluated by Docket."}`,
-    `**Review** · ${outstanding.length} outstanding change requests${outstanding.length && !requestedChanges ? " (response ready)" : ""} · [Diff](${url}/files) · [Checks](${url}/checks)`,
-    `**[Contributor reports](${url})** · ${plain(evidence?.reports.join(" ").slice(0, 1500) ?? "") || "No observation supplied."}`,
-    evidence?.limitations.length && "Reproduction has limitations. Review the contributor’s explanation.",
+    `### ${title} · PR #${pr.number} → #${facts.issue}`,
+    overview,
+    links.join(" · "),
+    "<details><summary>Criteria, contributor report and review history</summary>",
+    `Revision ${facts.revision}` + (facts.holder_login ? " · Owner " + plain(facts.holder_login) : ""),
+    facts.acceptance?.length && "**Acceptance criteria**\n" + facts.acceptance.slice(0, 20).map(item => "- " + plain(item, 400)).join("\n"),
+    reports && `**[Contributor statements](${url})** — ${plain(reports, 3000)}`,
+    reviewed && "Reviewed commit " + reviewed,
+    ...reviews.slice(-5).map(item => plain(item.state) + " · " + (item.commit_id?.slice(0, 7) ?? "commit unavailable")),
     summary,
-    comparison && `[${comparison.text}](${comparison.url})`,
-    `**Next** · ${plain(response.reasons.join(". "))}`,
-    `**Reviewer decision** · ${plain(invitation.brief.review ?? [facts.goal, ...facts.exclude].join(" "))}`,
+    "</details>",
   ].filter(Boolean).join("\n\n");
-  if (details.parse(read(path)).head.sha !== head) throw new Error("PR head changed during review");
-  publish(pr.number, response.queue, body.replaceAll("@", "@\u200b"), comments, facts.issue);
+  if (refresh) {
+    const live = refresh();
+    if (!live || live.facts.state !== facts.state || live.facts.revision !== facts.revision || live.facts.primary_pr !== facts.primary_pr ||
+        live.facts.holder_id !== facts.holder_id || live.invitation.brief.digest !== invitation.brief.digest ||
+        !isDeepStrictEqual(live.pulls, snapshot.pulls)) throw new Error("Invitation changed during review");
+  }
+  if (!isDeepStrictEqual(readComments(), comments) || !isDeepStrictEqual(readReviews(), reviews) ||
+      !isDeepStrictEqual(currentChecks(root, head, policy.checks, read), checks) ||
+      !isDeepStrictEqual(details.parse(read(path)), data)) throw new Error("PR changed during review");
+  publish(pr.number, response.queue, body, comments, facts.issue);
 }

@@ -118,3 +118,11 @@ Repository commands queue before issue updates. GitHub edits, other bots and que
 ## Hosted delegation
 
 Assign a human sponsor first. Use GitHub’s own agent assignment if the project permits it. Check the linked PR, its author and sponsor before posting `/docket primary #87` on the issue. Replace 87 with the PR number. If the provider replaced the human assignee, Docket checks the assignment history. Keep follow-up instructions on that PR. Docket never starts a second hosted task.
+
+## Read the review card
+
+Start with the decision and the reviewer question. Compare the requested observation with the contributor’s words. A limitation can be useful evidence. The report can predate the current commit. Only configured GitHub checks match the displayed head.
+
+Open **Diff** for the complete file list, **Checks** for provider details and **Invitation** for the original agreement. Expand the history for criteria, longer excerpts and the reviewed commit. When a comparison is unavailable, review the full diff. If the PR changes during a refresh, rerun reconciliation against the current state.
+
+![Example review of an evidence filter](./review_card.png)
